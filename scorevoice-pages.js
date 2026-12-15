@@ -125,15 +125,15 @@ async function svRenderPage(doc, pageNum) {
   // dozens of rows that are at least a quarter dark; cover/text pages
   // show only a handful. Verified against a 16-page scanned score:
   // music pages scored 53-222, non-music pages 0-12.
-  var isMusic = staffRows >= 30;
+  var isMusic = staffRows >= 12;
   var b64 = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
   return { pageNum: pageNum, isMusic: isMusic, staffRows: staffRows, darkRatio: dark / sampled, b64: b64 };
 }
 
 function svCanonicalVoice(name) {
   var n = (name || '').toLowerCase();
-  if (n.indexOf('violin i') === 0 || n === 'violin 1' || n === 'vn i') return 'Violin I';
   if (n.indexOf('violin ii') === 0 || n === 'violin 2' || n === 'vn ii') return 'Violin II';
+  if (n.indexOf('violin i') === 0 || n === 'violin 1' || n === 'vn i') return 'Violin I';
   if (n.indexOf('viola') === 0) return 'Viola';
   if (n.indexOf('cello') === 0 || n.indexOf('violoncello') === 0) return 'Cello';
   if (n.indexOf('double bass') === 0 || n.indexOf('bass') === 0 || n.indexOf('contrabass') === 0) return 'Double Bass';
