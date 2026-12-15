@@ -89,6 +89,9 @@ async function svTranscribeImage(b64, mime, label) {
       }
       return data;
     } catch (err) {
+      // API errors (credits, auth, bad request) will not fix themselves
+      // on retry, and retrying doubles the cost. Fail fast.
+      if (/^API 4/.test(err.message)) throw err;
       lastErr = err;
     }
   }
@@ -125,7 +128,15 @@ async function svRenderPage(doc, pageNum) {
   // dozens of rows that are at least a quarter dark; cover/text pages
   // show only a handful. Verified against a 16-page scanned score:
   // music pages scored 53-222, non-music pages 0-12.
-  var isMusic = staffRows >= 12;
+  var textLen = 0;
+  try {
+    var tc = await page.getTextContent();
+    textLen = tc.items.map(function (it) { return it.str || ''; }).join('').length;
+  } catch (e) { /* scanned page with no text layer */ }
+  // Cover/copyright/text pages carry a real text layer and weak staff
+  // rows; scanned music pages have no text. Typeset music has strong
+  // staff rows, so it passes despite its text.
+  var isMusic = staffRows >= 12 && !(textLen > 40 && staffRows < 30);
   var b64 = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
   return { pageNum: pageNum, isMusic: isMusic, staffRows: staffRows, darkRatio: dark / sampled, b64: b64 };
 }
@@ -252,10 +263,10 @@ async function convertPages() {
       var skipped = rendered.length - musicPages.length;
 
       var results = new Array(musicPages.length);
-      var done = 0, next = 0;
+      var done = 0, next = 0, aborted = false;
       lstep.textContent = 'Transcribing page 1 of ' + musicPages.length + '…';
       async function worker() {
-        while (next < musicPages.length) {
+        while (!aborted && next < musicPages.length) {
           var idx = next++;
           var rp = musicPages[idx];
           try {
@@ -266,6 +277,7 @@ async function convertPages() {
             if (!results[idx]) warnings.push('Page ' + rp.pageNum + ' had no notation.');
           } catch (err) {
             results[idx] = null;
+            if (/credit balance/i.test(err.message)) aborted = true;
             warnings.push('Page ' + rp.pageNum + ' failed: ' + err.message);
           }
           done++;
@@ -281,7 +293,7 @@ async function convertPages() {
       if (skipped) warnings.push('Skipped ' + skipped + ' non-music page' + (skipped > 1 ? 's' : '') + '.');
       merged = svMergePages(results);
       if (!merged.voices.length || svCountHeads(merged) === 0) {
-        throw new Error('No musical voices found. ' + warnings.join(' '));
+        throw new Error(warnings[0] || 'No musical voices found.');
       }
     }
 
