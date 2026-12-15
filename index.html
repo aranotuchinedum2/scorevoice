@@ -246,7 +246,7 @@ uz.addEventListener('dragleave',function(){uz.classList.remove('over')});
 uz.addEventListener('drop',function(e){e.preventDefault();uz.classList.remove('over');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});
 fi.addEventListener('change',function(e){if(e.target.files[0])loadFile(e.target.files[0])});
 rmb.addEventListener('click',reset);
-cb.addEventListener('click',convert);
+cb.addEventListener('click',function(){if(typeof convertPages==='function')convertPages();else convert();});
 playb.addEventListener('click',function(){if(isPlaying)doPause();else doPlay()});
 stopb.addEventListener('click',doStop);
 tsl.addEventListener('input',function(){
@@ -418,7 +418,7 @@ function buildEvents(data){
     (v.measures||[]).forEach(function(ms){
       (ms.notes||[]).forEach(function(n){
         var b=DUR[n.duration]||1;
-        if(n.pitch&&n.pitch!=='rest')baseEvents.push({beatT:beat,beatD:b*.92,pitch:n.pitch,vn:v.name});
+        var ps=n.pitches||(n.pitch&&n.pitch!=='rest'?[n.pitch]:[]);ps.forEach(function(p){if(p&&p!=='rest')baseEvents.push({beatT:beat,beatD:b*.92,pitch:p,vn:v.name})});
         beat+=b;
       });
     });
@@ -551,7 +551,7 @@ function showPlayer(data){
   voiceNames.forEach(function(n){muteState[n]=false;soloState[n]=false;});
   var vl=document.getElementById('vl');vl.innerHTML='';
   (data.voices||[]).forEach(function(v,i){
-    var nc=(v.measures||[]).reduce(function(a,ms){return a+(ms.notes||[]).length},0);
+    var nc=(v.measures||[]).reduce(function(a,ms){return a+(ms.notes||[]).reduce(function(x,n){return x+(n.pitches?n.pitches.length:(n.pitch&&n.pitch!=='rest'?1:0))},0)},0);
     var col=vcColors[i%vcColors.length];
     var sid=v.name.replace(/[^a-zA-Z0-9]/g,'_');
     var row=document.createElement('div');row.className='vi';row.id='vrow-'+sid;
@@ -589,5 +589,6 @@ function showPlayer(data){
   pl.style.display='block';
 }
 </script>
+<script src="scorevoice-pages.js"></script>
 </body>
 </html>
