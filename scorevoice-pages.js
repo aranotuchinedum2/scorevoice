@@ -320,3 +320,42 @@ if (typeof module !== 'undefined' && module.exports) {
     svCanonicalVoice: svCanonicalVoice
   };
 }
+
+// Master volume control, injected next to the tempo slider.
+// Controls Tone.Destination, so it works during playback and
+// alongside per-voice mute/solo.
+function svAddVolumeControl() {
+  var pc = document.querySelector('.pc');
+  if (!pc || document.getElementById('sv-vol')) return;
+  var wrap = document.createElement('div');
+  wrap.className = 'tctl';
+  wrap.style.marginLeft = '0';
+  var saved = 80;
+  try {
+    var s = parseInt(localStorage.getItem('sv-volume'), 10);
+    if (!isNaN(s) && s >= 0 && s <= 100) saved = s;
+  } catch (e) { /* storage unavailable */ }
+  wrap.innerHTML =
+    '<span class="tlbl">Volume</span>' +
+    '<input type="range" id="sv-vol" min="0" max="100" step="1" value="' + saved + '">' +
+    '<span class="tval" id="sv-vol-val">' + saved + '</span>';
+  var tempoCtl = pc.querySelector('.tctl');
+  if (tempoCtl) pc.insertBefore(wrap, tempoCtl); else pc.appendChild(wrap);
+  function apply(v) {
+    document.getElementById('sv-vol-val').textContent = v;
+    if (typeof Tone !== 'undefined' && Tone.Destination) {
+      Tone.Destination.mute = v === 0;
+      if (v > 0) Tone.Destination.volume.value = 20 * Math.log10(v / 100);
+    }
+    try { localStorage.setItem('sv-volume', String(v)); } catch (e) { /* ignore */ }
+  }
+  document.getElementById('sv-vol').addEventListener('input', function () {
+    apply(parseInt(this.value, 10));
+  });
+  apply(saved);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', svAddVolumeControl);
+} else {
+  svAddVolumeControl();
+}
