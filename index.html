@@ -316,12 +316,13 @@ async function convert(){
     var res=await fetch('https://scorevoice.scorevoice.workers.dev',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:16000,messages:[{role:'user',content:content}]})
+      body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:64000,thinking:{type:'between_tools'},messages:[{role:'user',content:content}]})
     });
     if(!res.ok){var ej=await res.json().catch(function(){return{}});throw new Error('API '+res.status+': '+(ej.error&&ej.error.message||res.statusText))}
     lstep.textContent='Parsing notation…';
     var d=await res.json();
     var raw=d.content.filter(function(b){return b.type==='text'}).map(function(b){return b.text}).join('');
+    if(!raw.trim())throw new Error('AI returned no notation (stop: '+(d.stop_reason||'unknown')+'). Try again, or a smaller score.');
     var js=raw.trim();
     var m1=js.match(/```(?:json)?\s*([\s\S]+?)\s*```/);if(m1)js=m1[1];
     var m2=js.match(/\{[\s\S]+/);if(m2)js=m2[0];
