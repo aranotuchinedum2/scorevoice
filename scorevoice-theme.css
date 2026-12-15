@@ -1,0 +1,76 @@
+/* ScoreVoice — Concert Hall theme (chosen 2026-12-15).
+   Dark stage, gold accents, serif. Overrides the base styles in
+   index.html; loaded after them via <link> in <head>. */
+:root{
+  --gold:#c9a227;
+  --gold-l:rgba(201,162,39,.08);
+  --gold-b:rgba(201,162,39,.35);
+  --gold-m:#c9a227;
+  --staff:rgba(201,162,39,.05);
+}
+body{
+  background:radial-gradient(1000px 520px at 50% -10%,#3a2c12,#14100a 62%) fixed,#14100a;
+  color:#f3e9d2;
+}
+.hd h1{color:#f3e9d2}
+.hd h1 em{color:#c9a227}
+.hd p{color:rgba(243,233,210,.72)}
+.hd-sym{color:#c9a227}
+.upzone{
+  background:rgba(201,162,39,.05);
+  border:1px dashed rgba(201,162,39,.55);
+  border-radius:16px;
+}
+.upzone:hover,.upzone.over{border-color:#c9a227;background:rgba(201,162,39,.10)}
+.up-ttl{color:#f3e9d2}
+.up-sub{color:rgba(243,233,210,.6)}
+.pill{border-color:rgba(201,162,39,.4);color:rgba(243,233,210,.75)}
+.pill.pdf{border-color:#c9a227;color:#c9a227}
+.conv-btn{
+  background:#c9a227;color:#14100a;border-color:#c9a227;
+  border-radius:12px;font-weight:700;
+}
+.conv-btn:hover{background:#dcb63a;color:#14100a}
+.loading{background:rgba(255,255,255,.04);border-color:rgba(201,162,39,.35);border-radius:16px}
+.ld-txt{color:rgba(243,233,210,.75)}
+.ld-step{color:#c9a227}
+.err-box{
+  background:rgba(192,57,43,.12);border-color:rgba(231,111,95,.5);color:#f0b3a8;
+  border-radius:12px;
+}
+.pcard{background:rgba(255,255,255,.04);border-color:rgba(201,162,39,.35);border-radius:16px}
+.ph{background:rgba(0,0,0,.25);border-bottom-color:rgba(201,162,39,.3)}
+.p-info h2{color:#f3e9d2}
+.mi{color:rgba(243,233,210,.8)}
+.ml{color:#c9a227}
+.midi-btn{border-color:rgba(201,162,39,.45);color:#c9a227}
+.midi-btn:hover{border-color:#c9a227;background:rgba(201,162,39,.1);color:#dcb63a}
+.pp,.pc,.vs{border-bottom-color:rgba(201,162,39,.25)}
+.ptrack{background:rgba(201,162,39,.25)}
+.pfill{background:#c9a227}
+.ptimes{color:rgba(243,233,210,.55)}
+.cbtn{border-color:rgba(201,162,39,.45);color:#f3e9d2}
+.cbtn:hover{border-color:#c9a227;color:#c9a227}
+.pbtn{background:#c9a227;border-color:#c9a227;color:#14100a}
+.pbtn:hover{background:#dcb63a;color:#14100a}
+.tlbl{color:rgba(243,233,210,.6)}
+.tval{color:#c9a227}
+input[type=range]{background:rgba(201,162,39,.35)}
+input[type=range]::-webkit-slider-thumb{background:#c9a227}
+.sec-ttl,.np-ttl{color:rgba(243,233,210,.55)}
+.clear-btn{border-color:rgba(201,162,39,.4);color:rgba(243,233,210,.75)}
+.clear-btn:hover{color:#c9a227;border-color:#c9a227}
+.vi{background:rgba(255,255,255,.04);border-color:rgba(201,162,39,.2);border-radius:10px}
+.vn{color:#f3e9d2}
+.vnc{color:rgba(243,233,210,.55)}
+.vbtn{border-color:rgba(201,162,39,.4);color:rgba(243,233,210,.7)}
+.vbtn.s-btn.active{background:#c9a227;border-color:#c9a227;color:#14100a}
+.nc{background:rgba(201,162,39,.08);border-color:rgba(201,162,39,.3);color:rgba(243,233,210,.75)}
+.prev-wrap{background:rgba(255,255,255,.04);border-color:rgba(201,162,39,.35);border-radius:16px}
+.pdf-pg-wrap{border-bottom-color:rgba(201,162,39,.25)}
+.prev-bar{border-top-color:rgba(201,162,39,.3)}
+.prev-name{color:rgba(243,233,210,.65)}
+.prev-meta{color:#c9a227}
+.btn-rm{color:rgba(243,233,210,.65)}
+.sig{color:rgba(243,233,210,.45)}
+.sig span{color:#c9a227}
