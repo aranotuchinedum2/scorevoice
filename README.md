@@ -1,7 +1,7 @@
 # 🎻 ScoreVoice
 > // This app was built by CeeJay for Chinedum Aranotu – 2026
 
-[![Live Demo](https://img.shields.io/badge/Live-scorevoice.vercel.app-black?style=flat-square)](https://scorevoice.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live-scorevoice-eta.vercel.app-black?style=flat-square)](https://scorevoice-eta.vercel.app)
 [![Cloudflare Workers](https://img.shields.io/badge/API-Cloudflare_Workers-orange?style=flat-square)](https://workers.cloudflare.com)
 [![Powered by Claude](https://img.shields.io/badge/AI-Claude_Sonnet_4-blueviolet?style=flat-square)](https://anthropic.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](./LICENSE)
@@ -13,13 +13,13 @@
 ## ✨ Features
 
 - **Photo & PDF support** — drag in a JPG, PNG, HEIC photograph or a multi-page PDF score
-- **AI-powered notation reading** — Claude Sonnet 4 reads every stave, measure, and note across all pages
+- **AI-powered notation reading** — Claude Sonnet 5.5 reads every stave, measure, and note across all pages
 - **Multi-voice string synthesis** — separate timbres for Violin I, Violin II, Viola, Cello, and Double Bass via Tone.js
 - **Full transport controls** — Play, Pause, Stop with an accurate real-time progress timer
 - **Tempo control** — adjust BPM before or between plays
-- **Mute / Solo per instrument** — isolate or silence any voice during playback; Clear Solo resets all at once
+- **Mute / Solo per instrument** — isolate or silence any voice during playback; CLEAR ALL resets all at once
 - **MIDI export** — download a `.mid` file of the full transcription, one track per instrument, ready for GarageBand, MuseScore, Sibelius, or any DAW
-- **Deterministic transcription** — `temperature: 0` ensures the same score produces consistent results every run
+- **Current model** — runs on Claude Sonnet 5.5 via the Anthropic Messages API
 - **JSON repair** — auto-closes truncated AI responses so large scores never break the parser
 - **Zero setup for visitors** — API key is server-side only via Cloudflare Workers; users just drop their score and hit play
 - **Dark mode** — adapts automatically to system preference
@@ -42,7 +42,7 @@
 ```
 Browser (Vercel)              Cloudflare Worker             Anthropic API
 ──────────────────────        ──────────────────────        ──────────────────
-index.html              →     scorevoice.workers.dev   →    claude-sonnet-4
+index.html              →     scorevoice.workers.dev   →    claude-sonnet-5-5
   - PDF.js preview            - Injects API key              - Vision OMR
   - Tone.js synth       ←     - Forwards response      ←     - Returns JSON
   - MIDI encoder
@@ -62,7 +62,7 @@ The frontend never touches the Anthropic API key. All requests flow through a Cl
 | PDF Rendering | PDF.js 4.2 (Cloudflare CDN) |
 | Audio Synthesis | Tone.js 14.7 (PolySynth + Reverb + Filter per voice) |
 | MIDI Encoding | Pure JS binary encoder — no library, no dependency |
-| AI / OMR | Claude Sonnet 4 via Anthropic Messages API |
+| AI / OMR | Claude Sonnet 5.5 via Anthropic Messages API |
 | API Proxy | Cloudflare Workers (serverless, 30s timeout, free tier) |
 | Hosting | Vercel (static, free tier) |
 
@@ -92,7 +92,7 @@ scorevoice/
 
 ### 1. Clone the repo
 ```bash
-git clone https://github.com/YOUR_USERNAME/scorevoice.git
+git clone https://github.com/aranotuchinedum2/scorevoice.git
 cd scorevoice
 ```
 
@@ -169,7 +169,7 @@ ScoreVoice uses Claude's vision capability as an Optical Music Recognition (OMR)
 
 1. The file is base64-encoded in the browser
 2. Sent to Claude as either an `image` block (photos) or a `document` block (PDFs — all pages in one call)
-3. `temperature: 0` ensures deterministic, consistent extraction every run
+3. Claude Sonnet 5.5 extracts the notation; metadata and per-voice note counts are consistent across runs
 4. Claude returns structured JSON: every voice, measure, and note in scientific pitch notation (`C4`, `F#5`, `Bb3`) with Tone.js duration strings (`4n`, `8n`, `d2n`)
 5. A JSON repair function closes any truncated brackets from large scores before parsing
 6. The app builds a `Tone.Transport` schedule and fires each note at the correct beat offset
@@ -197,7 +197,7 @@ Each instrument row in the player has two buttons:
 |---|---|
 | **M** | Mutes that voice — silent during playback, others unaffected |
 | **S** | Solos that voice — only soloed voices play (stack multiple solos) |
-| **Clear Solo** | Resets all solo state, returns to full orchestra |
+| **CLEAR ALL** | Resets all mute and solo state, returns to full orchestra |
 
 Changing mute/solo stops playback — hit play again to hear the new mix. Solo always overrides mute when any solo is active.
 
