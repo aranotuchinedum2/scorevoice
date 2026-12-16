@@ -1056,45 +1056,46 @@ async function svCheckAccess(){
   svCheckAccess();
 })();
 
-// PDF preview: small tappable box instead of an inline multi-page embed.
+
+// PDF preview: small tappable box instead of inline rendered pages.
 // Tapping opens the full PDF in a popup to scroll through.
 (function () {
-  function enhancePdfPreview() {
-    document.querySelectorAll('embed, iframe, object').forEach(function (el) {
-      if (el.dataset.svEnhanced) return;
-      var src = el.getAttribute('src') || el.getAttribute('data') || '';
-      var type = el.getAttribute('type') || '';
-      if (!/pdf/i.test(type) && !/^data:application\/pdf/i.test(src) && !/\.pdf($|\?)/i.test(src)) return;
-      el.dataset.svEnhanced = '1';
-      var box = document.createElement('button');
-      box.type = 'button';
-      box.className = 'sv-pdf-preview';
-      box.innerHTML = '<span class="sv-pdf-icon">PDF</span>' +
-        '<span class="sv-pdf-label">Tap to view the full score</span>' +
-        (window.pdfPageCount ? '<span class="sv-pdf-pages">' + window.pdfPageCount + ' pages</span>' : '');
-      el.parentNode.insertBefore(box, el);
-      el.style.display = 'none';
-      box.addEventListener('click', function () {
-        var modal = document.createElement('div');
-        modal.className = 'sv-pdf-modal';
-        modal.innerHTML = '<button type="button" class="sv-pdf-close" aria-label="Close">×</button>';
-        var frame = document.createElement('iframe');
-        frame.src = src;
-        frame.className = 'sv-pdf-frame';
-        modal.appendChild(frame);
-        document.body.appendChild(modal);
-        document.body.style.overflow = 'hidden';
-        function close() { modal.remove(); document.body.style.overflow = ''; }
-        modal.querySelector('.sv-pdf-close').addEventListener('click', close);
-        modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
-      });
+  function pdfSrc() {
+    try { if (typeof fileB64 === 'string' && fileB64) return 'data:application/pdf;base64,' + fileB64; } catch (e) {}
+    return '';
+  }
+  function enhance() {
+    var pages = document.getElementById('pdf-pages');
+    if (!pages || pages.dataset.svEnhanced) return;
+    if (!pages.querySelector('canvas')) return;
+    pages.dataset.svEnhanced = '1';
+    var meta = document.getElementById('pm');
+    var box = document.createElement('button');
+    box.type = 'button';
+    box.className = 'sv-pdf-preview';
+    box.innerHTML = '<span class="sv-pdf-icon">PDF</span>' +
+      '<span class="sv-pdf-label">Tap to view the full score</span>' +
+      (meta && meta.textContent ? '<span class="sv-pdf-pages">' + meta.textContent + '</span>' : '');
+    pages.parentNode.insertBefore(box, pages);
+    pages.style.display = 'none';
+    box.addEventListener('click', function () {
+      var src = pdfSrc();
+      if (!src) return;
+      var modal = document.createElement('div');
+      modal.className = 'sv-pdf-modal';
+      modal.innerHTML = '<button type="button" class="sv-pdf-close" aria-label="Close">×</button>';
+      var frame = document.createElement('iframe');
+      frame.src = src;
+      frame.className = 'sv-pdf-frame';
+      modal.appendChild(frame);
+      document.body.appendChild(modal);
+      document.body.style.overflow = 'hidden';
+      function close() { modal.remove(); document.body.style.overflow = ''; }
+      modal.querySelector('.sv-pdf-close').addEventListener('click', close);
+      modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
     });
   }
-  var obs = new MutationObserver(enhancePdfPreview);
-  function start() {
-    enhancePdfPreview();
-    obs.observe(document.body, { childList: true, subtree: true });
-  }
-  if (document.body) start();
-  else document.addEventListener('DOMContentLoaded', start);
+  var obs = new MutationObserver(enhance);
+  function start() { enhance(); obs.observe(document.body, { childList: true, subtree: true }); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
