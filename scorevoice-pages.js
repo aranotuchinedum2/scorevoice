@@ -556,7 +556,7 @@ function svUpdateExtractedCount() {
   buildSynths = async function (data) {
     Object.values(synths).forEach(function (s) { try { s.dispose(); } catch (e) {} });
     Object.values(volNodes).forEach(function (v) { try { v.dispose(); } catch (e) {} });
-    synths = {}; volNodes = {};
+    synths = {}; volNodes = {}; svSynthCache = {};
     var rev = new Tone.Reverb({ decay: 3, wet: 0.28 });
     await rev.ready;
     var master = new Tone.Volume(-3).toDestination();
@@ -584,6 +584,7 @@ function svUpdateExtractedCount() {
   // Swap one voice's instrument in place, reusing its volume node and
   // the existing reverb chain. Rebuilding every synth (and a fresh
   // reverb) mid-playback breaks the transport, so never do that here.
+  var svSynthCache = {};
   window.svSwapInstrument = function (voice) {
     var k = (voice.instrument || 'piano').toLowerCase();
     var vol = volNodes[voice.name];
@@ -592,20 +593,30 @@ function svUpdateExtractedCount() {
       volNodes[voice.name] = vol;
     }
     var old = synths[voice.name];
-    if (k === 'drums') {
-      synths[voice.name] = makeDrums(vol);
-    } else {
-      var r = RECIPES[k] || RECIPES.piano;
-      var flt = new Tone.Filter({ frequency: r.cut, type: 'lowpass', rolloff: -24 });
-      var sy = new Tone.PolySynth(Tone.Synth, {
-        oscillator: { type: r.osc },
-        envelope: { attack: r.att, decay: r.dec, sustain: r.sus, release: r.rel }
-      });
-      sy.chain(flt, vol);
-      synths[voice.name] = sy;
+    var cacheKey = voice.name + '|' + k;
+    var next = svSynthCache[cacheKey];
+    if (!next) {
+      if (k === 'drums') {
+        next = makeDrums(vol);
+      } else {
+        var r = RECIPES[k] || RECIPES.piano;
+        var flt = new Tone.Filter({ frequency: r.cut, type: 'lowpass', rolloff: -24 });
+        next = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: r.osc },
+          envelope: { attack: r.att, decay: r.dec, sustain: r.sus, release: r.rel }
+        });
+        next.chain(flt, vol);
+      }
+      svSynthCache[cacheKey] = next;
     }
-    if (old) { try { old.releaseAll && old.releaseAll(); } catch (e) {}
-               setTimeout(function () { try { old.dispose(); } catch (e) {} }, 400); }
+    // Never dispose on swap: rapid switching used to create/dispose
+    // synths faster than the audio graph could keep up, silencing
+    // playback while the timer kept running. Cached synths stay
+    // connected and silent until their instrument is chosen again.
+    synths[voice.name] = next;
+    if (old && old !== next) {
+      try { old.releaseAll && old.releaseAll(); } catch (e) {}
+    }
   };
 
   // MIDI export with a program per instrument; drums on channel 10.
