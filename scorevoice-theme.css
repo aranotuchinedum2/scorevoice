@@ -121,3 +121,11 @@ input[type=range]::-webkit-slider-thumb{background:#c9a227}
   display:inline-flex;align-items:center;justify-content:center;
 }
 #playb svg,#stopb svg{display:block}
+
+/* Extracted notes — live highlight */
+.ng{max-height:150px;scroll-behavior:smooth}
+.nc{transition:background .12s,color .12s,transform .12s}
+.nc.active{
+  background:#c9a227;border-color:#e3c04a;color:#1c1507;
+  font-weight:700;transform:scale(1.12);
+}
