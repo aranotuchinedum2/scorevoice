@@ -359,3 +359,22 @@ if (document.readyState === 'loading') {
 } else {
   svAddVolumeControl();
 }
+
+// Show the extracted-note total beside the heading, e.g.
+// "Extracted Notes (1,153)".
+function svUpdateExtractedCount() {
+  var ttl = document.querySelector('.np-ttl');
+  if (!ttl) return;
+  var n = (typeof baseEvents !== 'undefined' && baseEvents) ? baseEvents.length : 0;
+  ttl.textContent = n
+    ? 'Extracted Notes (' + n.toLocaleString('en-CA') + ')'
+    : 'Extracted Notes';
+}
+(function () {
+  var ng = document.getElementById('ng');
+  if (ng && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(svUpdateExtractedCount)
+      .observe(ng, { childList: true });
+  }
+  svUpdateExtractedCount();
+})();
