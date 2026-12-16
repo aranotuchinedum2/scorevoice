@@ -1149,33 +1149,60 @@ async function svCheckAccess(){
       var duration = endBeat * secPerBeat + 3;
       var instByName = {};
       (musicData.voices || []).forEach(function (v) { instByName[v.name] = (v.instrument || 'piano').toLowerCase(); });
-      var buffer = await Tone.Offline(async function () {
-        var rev = new Tone.Reverb({ decay: 3, wet: 0.28 });
-        await rev.ready;
-        var master = new Tone.Volume(-3).toDestination();
-        rev.connect(master);
-        var synths = {};
-        Object.keys(instByName).forEach(function (name) {
-          var k = instByName[name];
-          var vol = new Tone.Volume(k === 'drums' ? -2 : -8);
-          vol.connect(rev);
-          var osc = (k === 'piano' || k === 'harp' || k === 'guitar') ? 'triangle'
-            : (k === 'flute' || k === 'voice' || k === 'organ') ? 'sine' : 'sawtooth';
-          var flt = new Tone.Filter({ frequency: k === 'double bass' || k === 'cello' ? 1200 : 3200, type: 'lowpass' });
-          var sy = new Tone.PolySynth(Tone.Synth, {
-            oscillator: { type: osc },
-            envelope: { attack: 0.03, decay: 0.2, sustain: 0.7, release: 0.8 }
+      // Sampled instruments (soundfont), like MIDI converters use,
+      // instead of raw synth tones which sound thin.
+      await new Promise(function (res, rej) {
+        if (window.Soundfont) return res();
+        var sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/soundfont-player@0.12.0/dist/soundfont-player.min.js';
+        sc.onload = res; sc.onerror = rej;
+        document.head.appendChild(sc);
+      });
+      var GM = {
+        'violin': 'violin', 'viola': 'viola', 'cello': 'cello',
+        'double bass': 'contrabass', 'piano': 'acoustic_grand_piano',
+        'flute': 'flute', 'oboe': 'oboe', 'clarinet': 'clarinet',
+        'bassoon': 'bassoon', 'saxophone': 'alto_sax', 'trumpet': 'trumpet',
+        'horn': 'french_horn', 'trombone': 'trombone', 'tuba': 'tuba',
+        'harp': 'orchestral_harp', 'guitar': 'acoustic_guitar_nylon',
+        'organ': 'church_organ', 'voice': 'choir_aahs', 'drums': 'percussive_organ'
+      };
+      var sr = 44100;
+      var ctx = new OfflineAudioContext(2, Math.ceil(duration * sr), sr);
+      var master = ctx.createGain(); master.gain.value = 0.9;
+      var comp = ctx.createDynamicsCompressor();
+      master.connect(comp); comp.connect(ctx.destination);
+      // Simple generated hall reverb
+      var conv = ctx.createConvolver();
+      var irLen = sr * 2.2, ir = ctx.createBuffer(2, irLen, sr);
+      for (var ch = 0; ch < 2; ch++) {
+        var d = ir.getChannelData(ch);
+        for (var i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6);
+      }
+      conv.buffer = ir;
+      var wet = ctx.createGain(); wet.gain.value = 0.22;
+      conv.connect(wet); wet.connect(master);
+      var players = {};
+      var names = Object.keys(instByName);
+      for (var ni = 0; ni < names.length; ni++) {
+        var nm = names[ni];
+        var gm = GM[instByName[nm]] || 'acoustic_grand_piano';
+        try {
+          players[nm] = await Soundfont.instrument(ctx, gm, {
+            soundfont: 'MusyngKite', destination: master
           });
-          sy.chain(flt, vol);
-          synths[name] = sy;
-        });
-        events.forEach(function (ev) {
-          var sy = synths[ev.vn]; if (!sy) return;
-          try {
-            sy.triggerAttackRelease(ev.pitch, Math.max(0.1, ev.beatD * secPerBeat), ev.beatT * secPerBeat, 0.8);
-          } catch (e) {}
-        });
-      }, duration);
+          players[nm].connect(conv);
+        } catch (e) { players[nm] = null; }
+      }
+      events.forEach(function (ev) {
+        var pl = players[ev.vn]; if (!pl) return;
+        try {
+          pl.play(ev.pitch, ev.beatT * secPerBeat, {
+            duration: Math.max(0.15, ev.beatD * secPerBeat), gain: 0.85
+          });
+        } catch (e) {}
+      });
+      var buffer = await ctx.startRendering();
       var left = buffer.getChannelData(0);
       var right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
       var enc = new lamejs.Mp3Encoder(2, buffer.sampleRate, 192);
