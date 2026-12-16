@@ -146,7 +146,7 @@ input[type=range]::-webkit-slider-thumb{background:#c9a227}
 .sv-sample-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px auto 4px;max-width:760px}
 .sv-sample-btn{padding:11px 18px;border-radius:999px;border:1px solid #c9a227;background:transparent;color:#e8c65a;font-size:15px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
 .sv-sample-btn:hover{background:#c9a227;color:#14100a}
-.sv-waitlist-open{background:none;border:none;color:#e8c65a;font-weight:700;font-size:15px;cursor:pointer;text-decoration:underline;padding:0}
+.sv-waitlist-open{background:none;border:none;color:#e8c65a;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;padding:0}
 .sv-modal{position:fixed;inset:0;background:rgba(10,8,4,.72);display:flex;align-items:center;justify-content:center;z-index:9999;padding:18px}
 .sv-modal-card{position:relative;background:#1c1710;border:1px solid rgba(201,162,39,.6);border-radius:16px;padding:28px;max-width:380px;width:100%;color:#f3e9cf;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.5)}
 .sv-modal-card h3{margin:0 0 8px;color:#e8c65a}
