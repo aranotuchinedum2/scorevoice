@@ -249,7 +249,7 @@ async function svRenderPage(doc, pageNum) {
   // Only dense pages split (handwritten orchestral scans measure ~0.074+
   // dark ratio; clean printed piano/synthetic ~0.06), so simple printed
   // scores stay one call per page.
-  if (isMusic && dark / sampled >= 0.07) {
+  if (isMusic) { // TRIAL 2026-12-16: restore 1,208 settings (ungated splitting)
     var H = canvas.height, bands = [], bandStart = -1;
     for (var yy = 0; yy < H; yy++) {
       if (rowRatio[yy] < 0.005 && bandStart < 0) bandStart = yy;
@@ -272,7 +272,7 @@ async function svRenderPage(doc, pageNum) {
         var y1 = Math.min(H, bounds[ci + 1] + (ci < bounds.length - 2 ? pad : 0));
         var chunkDark = 0;
         for (var ry = y0; ry < y1; ry++) chunkDark += rowRatio[ry];
-        if (chunkDark / Math.max(1, y1 - y0) < 0.01) continue; // blank tail section
+        // TRIAL: blank sections kept, as in the 1,208 run
         var cc = document.createElement('canvas');
         cc.width = canvas.width; cc.height = y1 - y0;
         var cctx = cc.getContext('2d');
@@ -296,7 +296,7 @@ async function svRenderPage(doc, pageNum) {
             if (cx - peakStart < canvas.width * 0.012 && peakStart > canvas.width * 0.08) barlines++;
           }
         }
-        chunks.push({ b64: cc.toDataURL('image/jpeg', 0.85).split(',')[1], barlines: barlines });
+        chunks.push({ b64: cc.toDataURL('image/jpeg', 0.92).split(',')[1], barlines: barlines });
       }
     }
   }
@@ -462,7 +462,7 @@ async function convertPages() {
               un.b64, 'image/jpeg',
               'page ' + un.pageNum + ' of the PDF, section ' + un.chunk + ' of ' + un.of +
               ' (one system of the score; transcribe only the measures visible in this section' +
-              (un.barlines >= 3 ? '; image processing counted about ' + un.barlines +
+              (un.barlines >= 999 ? '; image processing counted about ' + un.barlines +
                 ' barlines in this section, so expect roughly ' + un.barlines +
                 ' measures per voice - if you find fewer, recount the barlines' : '') + ')'
             );
@@ -479,7 +479,7 @@ async function convertPages() {
               }
               // Dense split sections get two reads; keep the fuller one.
               // Single-section (printed/simple) pages read once.
-              if (un.of > 1) {
+              if (false) { // TRIAL: single read, no double-read
                 lstep.textContent = 'Double-checking section ' + (idx + 1) + ' of ' + units.length + '…';
                 try {
                   var retry = await svTranscribeImage(un.b64, 'image/jpeg',
@@ -502,7 +502,7 @@ async function convertPages() {
         }
       }
       var pool = [];
-      for (var w = 0; w < Math.min(2, units.length); w++) pool.push(worker());
+      for (var w = 0; w < Math.min(3, units.length); w++) pool.push(worker());
       await Promise.all(pool);
 
       if (skipped) warnings.push('Skipped ' + skipped + ' non-music page' + (skipped > 1 ? 's' : '') + '.');
