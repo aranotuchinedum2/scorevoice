@@ -409,3 +409,67 @@ function svUpdateExtractedCount() {
   }
   polish();
 })();
+
+// Highlight extracted notes as they play. Chips are rebuilt in
+// chronological order (all notes, colour-coded by voice), then a
+// lightweight timer lights up whichever notes are sounding.
+(function () {
+  var ng = document.getElementById('ng');
+  if (!ng) return;
+  var chips = [], events = [], rebuilding = false, lastActive = [];
+
+  function rebuild() {
+    if (rebuilding) return;
+    if (typeof baseEvents === 'undefined' || !baseEvents.length) return;
+    if (ng.dataset.svChrono === String(baseEvents.length) &&
+        ng.children.length === baseEvents.length) return;
+    rebuilding = true;
+    events = baseEvents.slice().sort(function (a, b) {
+      return a.beatT - b.beatT || String(a.vn).localeCompare(String(b.vn));
+    });
+    var voiceIdx = {};
+    (typeof voiceNames !== 'undefined' ? voiceNames : []).forEach(function (n, i) {
+      voiceIdx[n] = i;
+    });
+    ng.innerHTML = events.map(function (ev) {
+      var col = (typeof vcColors !== 'undefined')
+        ? vcColors[(voiceIdx[ev.vn] || 0) % vcColors.length] : '#c9a227';
+      return '<span class="nc" title="' + ev.vn + '" style="border-left:3px solid ' +
+        col + '">' + ev.pitch + '</span>';
+    }).join('');
+    ng.dataset.svChrono = String(baseEvents.length);
+    chips = Array.prototype.slice.call(ng.children);
+    lastActive = [];
+    rebuilding = false;
+    if (typeof svUpdateExtractedCount === 'function') svUpdateExtractedCount();
+  }
+
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(rebuild).observe(ng, { childList: true });
+  }
+  rebuild();
+
+  setInterval(function () {
+    if (!chips.length || typeof Tone === 'undefined') return;
+    var playing = (typeof isPlaying !== 'undefined' && isPlaying) &&
+      Tone.Transport.state === 'started';
+    var beat = playing
+      ? Tone.Transport.seconds / (60 / (typeof curTempo !== 'undefined' ? curTempo : 120))
+      : -1;
+    var active = [];
+    if (beat >= 0) {
+      for (var i = 0; i < events.length; i++) {
+        var ev = events[i];
+        if (ev.beatT > beat) break;
+        if (beat < ev.beatT + Math.max(ev.beatD, 0.25)) active.push(i);
+      }
+    }
+    if (active.join(',') === lastActive.join(',')) return;
+    lastActive.forEach(function (i) { if (chips[i]) chips[i].classList.remove('active'); });
+    active.forEach(function (i) { if (chips[i]) chips[i].classList.add('active'); });
+    lastActive = active;
+    if (active.length && chips[active[0]]) {
+      chips[active[0]].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, 90);
+})();
