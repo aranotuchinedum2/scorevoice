@@ -103,3 +103,21 @@ input[type=range]::-webkit-slider-thumb{background:#c9a227}
   box-shadow:0 10px 28px rgba(201,162,39,.45),inset 0 1px 0 rgba(255,255,255,.5);
 }
 #playb:active{transform:translateY(0) scale(.98)}
+
+/* Transport v2 — quieter, smaller, SVG icons */
+#playb{
+  width:54px;height:54px;padding:0;
+  background:linear-gradient(145deg,#d9b84a,#b28c22);
+  box-shadow:0 4px 14px rgba(201,162,39,.28),inset 0 1px 0 rgba(255,255,255,.35);
+  display:inline-flex;align-items:center;justify-content:center;
+}
+#playb:hover{
+  background:linear-gradient(145deg,#e2c55c,#bd9729);
+  transform:translateY(-1px);
+  box-shadow:0 6px 18px rgba(201,162,39,.34),inset 0 1px 0 rgba(255,255,255,.4);
+}
+#stopb{
+  width:40px;height:40px;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+#playb svg,#stopb svg{display:block}
