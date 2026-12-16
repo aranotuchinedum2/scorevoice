@@ -164,7 +164,8 @@ async function svEnhanceImageB64(b64, mime) {
 // and blank pages do not.
 async function svRenderPage(doc, pageNum) {
   var page = await doc.getPage(pageNum);
-  var vp = page.getViewport({ scale: 2.6 });
+  var isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
+  var vp = page.getViewport({ scale: isMobile ? 2.6 : 3.0 });
   var canvas = document.createElement('canvas');
   canvas.width = Math.round(vp.width);
   canvas.height = Math.round(vp.height);
