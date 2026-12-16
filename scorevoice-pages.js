@@ -638,3 +638,10 @@ function svUpdateExtractedCount() {
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   };
 })();
+
+// The voices heading no longer says "String" — scores can be anything now.
+(function () {
+  document.querySelectorAll('.sec-ttl').forEach(function (el) {
+    if (el.textContent.trim() === 'String Voices') el.textContent = 'Voices';
+  });
+})();
