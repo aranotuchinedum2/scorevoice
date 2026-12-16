@@ -810,7 +810,32 @@ async function svCheckAccess(){
 (function svDemoInit(){
   var banner=document.createElement('div');banner.id='sv-demo-banner';banner.className='sv-demo-banner';
   banner.innerHTML='<strong>Free demo.</strong> Play the sample scores below — uploads open soon. '+
-    '<a href="mailto:thecreativejockey@gmail.com?subject=ScoreVoice%20waitlist">Join the waitlist</a>';
+    '<button type="button" class="sv-waitlist-open">Join the waitlist</button>';
+  var modal=document.createElement('div');modal.className='sv-modal';modal.style.display='none';
+  modal.innerHTML='<div class="sv-modal-card"><button type="button" class="sv-modal-x" aria-label="Close">×</button>'+
+    '<h3>Join the ScoreVoice waitlist</h3><p>Uploads open soon. Leave your email and be first in.</p>'+
+    '<input type="email" class="sv-waitlist-email" placeholder="you@example.com" autocomplete="email">'+
+    '<button type="button" class="sv-waitlist-join">Join waitlist</button>'+
+    '<p class="sv-waitlist-msg"></p></div>';
+  document.body.appendChild(modal);
+  banner.querySelector('.sv-waitlist-open').onclick=function(){modal.style.display='flex';modal.querySelector('.sv-waitlist-email').focus();};
+  modal.querySelector('.sv-modal-x').onclick=function(){modal.style.display='none';};
+  modal.addEventListener('click',function(e){if(e.target===modal)modal.style.display='none';});
+  modal.querySelector('.sv-waitlist-join').onclick=async function(){
+    var email=modal.querySelector('.sv-waitlist-email').value.trim();
+    var msg=modal.querySelector('.sv-waitlist-msg');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg.textContent='Please enter a valid email.';return;}
+    msg.textContent='Joining…';
+    try{
+      var r=await fetch('https://mletivdznvcdqnzcihua.supabase.co/rest/v1/scorevoice_waitlist',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','apikey':'sb_publishable_ug4rSBbhn9mX7vERmDUchA_kpEMODEw','Authorization':'Bearer sb_publishable_ug4rSBbhn9mX7vERmDUchA_kpEMODEw','Prefer':'return=minimal'},
+        body:JSON.stringify({email:email})
+      });
+      if(r.ok||r.status===409){msg.textContent='You are on the list. Thank you!';}
+      else{msg.textContent='Something went wrong. Please try again.';}
+    }catch(e){msg.textContent='Something went wrong. Please try again.';}
+  };
   cb.parentNode.insertBefore(banner,cb);
   var row=document.createElement('div');row.className='sv-sample-row';
   SV_SAMPLES.forEach(function(s,i){
