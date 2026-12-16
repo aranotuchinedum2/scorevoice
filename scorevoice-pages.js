@@ -227,6 +227,9 @@ async function svRenderPage(doc, pageNum) {
         var pad = Math.round(H * 0.01);
         var y0 = Math.max(0, bounds[ci] - (ci ? pad : 0));
         var y1 = Math.min(H, bounds[ci + 1] + (ci < bounds.length - 2 ? pad : 0));
+        var chunkDark = 0;
+        for (var ry = y0; ry < y1; ry++) chunkDark += rowRatio[ry];
+        if (chunkDark / Math.max(1, y1 - y0) < 0.01) continue; // blank tail section
         var cc = document.createElement('canvas');
         cc.width = canvas.width; cc.height = y1 - y0;
         var cctx = cc.getContext('2d');
