@@ -96,6 +96,7 @@ async function svTranscribeImage(b64, mime, label) {
       // on retry, and retrying doubles the cost. Fail fast.
       if (/^API 4/.test(err.message)) throw err;
       lastErr = err;
+      if (attempt === 0) await new Promise(function (r) { setTimeout(r, 3000); });
     }
   }
   throw lastErr;
@@ -152,7 +153,7 @@ async function svEnhanceImageB64(b64, mime) {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return { b64: canvas.toDataURL('image/jpeg', 0.92).split(',')[1], mime: 'image/jpeg' };
+    return { b64: canvas.toDataURL('image/jpeg', 0.85).split(',')[1], mime: 'image/jpeg' };
   } catch (e) {
     return { b64: b64, mime: mime };
   }
@@ -163,7 +164,7 @@ async function svEnhanceImageB64(b64, mime) {
 // and blank pages do not.
 async function svRenderPage(doc, pageNum) {
   var page = await doc.getPage(pageNum);
-  var vp = page.getViewport({ scale: 3.0 });
+  var vp = page.getViewport({ scale: 2.6 });
   var canvas = document.createElement('canvas');
   canvas.width = Math.round(vp.width);
   canvas.height = Math.round(vp.height);
@@ -235,7 +236,7 @@ async function svRenderPage(doc, pageNum) {
         var cctx = cc.getContext('2d');
         cctx.fillStyle = '#ffffff'; cctx.fillRect(0, 0, cc.width, cc.height);
         cctx.drawImage(canvas, 0, y0, canvas.width, y1 - y0, 0, 0, cc.width, cc.height);
-        chunks.push(cc.toDataURL('image/jpeg', 0.92).split(',')[1]);
+        chunks.push(cc.toDataURL('image/jpeg', 0.85).split(',')[1]);
       }
     }
   }
@@ -413,7 +414,7 @@ async function convertPages() {
         }
       }
       var pool = [];
-      for (var w = 0; w < Math.min(3, musicPages.length); w++) pool.push(worker());
+      for (var w = 0; w < Math.min(2, units.length); w++) pool.push(worker());
       await Promise.all(pool);
 
       if (skipped) warnings.push('Skipped ' + skipped + ' non-music page' + (skipped > 1 ? 's' : '') + '.');
