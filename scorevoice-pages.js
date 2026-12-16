@@ -10,12 +10,15 @@ var SV_MODEL = 'claude-sonnet-5-5';
 var SV_VOICE_ORDER = ['Violin I', 'Violin II', 'Viola', 'Cello', 'Double Bass'];
 
 function svPrompt(label) {
-  return 'You are an expert orchestral music notation reader. Transcribe ONLY ' + label + ' of this string orchestra score, completely and literally.\n\n' +
+  return 'You are an expert orchestral music notation reader. Transcribe ONLY ' + label + ' of this score, completely and literally.\n\n' +
     'Return ONLY a raw JSON object. No markdown, no backticks, no explanation.\n\n' +
     '{"isMusic":true,"title":"title or Unknown","tempo":50,"timeSignature":[4,4],"keySignature":"Bb major","voices":[{"name":"Violin I","instrument":"violin","measures":[{"notes":[{"pitches":["Bb4"],"duration":"4n"},{"pitch":"rest","duration":"4n"}]}]}]}\n\n' +
     'If this page contains no musical notation (cover, copyright, blank, or text only), return exactly {"isMusic":false}.\n\n' +
     'Rules:\n' +
-    '- Staves top to bottom in every system: Violin I, Violin II, Viola, Cello, Double Bass. Include all five voices even if a staff only rests on this page.\n' +
+    '- Identify each staff by its printed label (left of the system), clef, and range. Name voices exactly: string orchestra = Violin I, Violin II, Viola, Cello, Double Bass (include all five even if a staff only rests); piano grand staff = Piano (Right Hand) and Piano (Left Hand); other staves by instrument: Flute, Oboe, Clarinet, Bassoon, Saxophone, Trumpet, Horn, Trombone, Tuba, Harp, Guitar, Organ, Soprano, Alto, Tenor, Bass (voices), Drums. A single unlabelled staff: name it Melody. Keep voices in staff order, top to bottom, and use the SAME names on every page.\n' +
+    '- instrument field: lowercase instrument, e.g. violin, viola, cello, double bass, piano, flute, oboe, clarinet, bassoon, saxophone, trumpet, horn, trombone, tuba, harp, guitar, organ, voice, drums.\n' +
+    '- Transposing instruments (clarinet, trumpet, horn, saxophone): give the SOUNDING pitch, not the written pitch.\n' +
+    '- Drums/percussion staff: use these pitches for drum sounds: C2 kick drum, D2 snare, F#2 closed hi-hat, Bb2 open hi-hat, C#3 crash cymbal, D#3 ride cymbal, A2 low tom, B2 mid tom, D3 high tom, Eb3 tambourine.\n' +
     '- Read systems top to bottom, measures left to right. Include EVERY measure on the page, in order, for every voice. Count the barlines first, then fill that many measures per voice.\n' +
     '- Do NOT summarise, abbreviate, or skip repeated patterns. Write out every note of every ostinato and every repeat.\n' +
     '- pitch: scientific notation. C4=middle C. Sharps: F#4. Flats: Bb4 Eb3 Ab4.\n' +
@@ -142,21 +145,38 @@ async function svRenderPage(doc, pageNum) {
 }
 
 function svCanonicalVoice(name) {
-  var n = (name || '').toLowerCase();
+  var n = (name || '').toLowerCase().trim();
   if (n.indexOf('violin ii') === 0 || n === 'violin 2' || n === 'vn ii') return 'Violin II';
   if (n.indexOf('violin i') === 0 || n === 'violin 1' || n === 'vn i') return 'Violin I';
   if (n.indexOf('viola') === 0) return 'Viola';
   if (n.indexOf('cello') === 0 || n.indexOf('violoncello') === 0) return 'Cello';
-  if (n.indexOf('double bass') === 0 || n.indexOf('bass') === 0 || n.indexOf('contrabass') === 0) return 'Double Bass';
+  if (n.indexOf('double bass') === 0 || n.indexOf('contrabass') === 0) return 'Double Bass';
+  if (n.indexOf('piano') === 0 && (n.indexOf('left') !== -1 || n.indexOf('lh') !== -1)) return 'Piano (Left Hand)';
+  if (n.indexOf('piano') === 0) return 'Piano (Right Hand)';
+  var known = ['Flute','Oboe','Clarinet','Bassoon','Saxophone','Trumpet','Horn',
+    'Trombone','Tuba','Harp','Guitar','Organ','Soprano','Alto','Tenor','Bass',
+    'Drums','Percussion','Melody','Voice','Choir'];
+  for (var i = 0; i < known.length; i++) {
+    if (n.indexOf(known[i].toLowerCase()) === 0) {
+      return known[i] === 'Percussion' ? 'Drums' : known[i];
+    }
+  }
   return name;
 }
 
 function svInstrumentFor(name) {
   var map = {
     'Violin I': 'violin', 'Violin II': 'violin', 'Viola': 'viola',
-    'Cello': 'cello', 'Double Bass': 'double bass'
+    'Cello': 'cello', 'Double Bass': 'double bass',
+    'Piano (Right Hand)': 'piano', 'Piano (Left Hand)': 'piano',
+    'Flute': 'flute', 'Oboe': 'oboe', 'Clarinet': 'clarinet',
+    'Bassoon': 'bassoon', 'Saxophone': 'saxophone', 'Trumpet': 'trumpet',
+    'Horn': 'horn', 'Trombone': 'trombone', 'Tuba': 'tuba',
+    'Harp': 'harp', 'Guitar': 'guitar', 'Organ': 'organ',
+    'Soprano': 'voice', 'Alto': 'voice', 'Tenor': 'voice', 'Bass': 'voice',
+    'Voice': 'voice', 'Choir': 'voice', 'Drums': 'drums', 'Melody': 'piano'
   };
-  return map[name] || 'violin';
+  return map[name] || 'piano';
 }
 
 // Merge per-page results (in page order) into one score. Voices are
@@ -472,4 +492,148 @@ function svUpdateExtractedCount() {
       chips[active[0]].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }, 90);
+})();
+
+// Instrument-aware synths: piano, winds, brass, plucked, organ, voices
+// and a drum kit, alongside the original strings.
+(function () {
+  var RECIPES = {
+    'violin':      { osc: 'sawtooth', cut: 4200, att: .07, dec: .1, sus: .85, rel: .95, vol: 0 },
+    'viola':       { osc: 'sawtooth', cut: 2800, att: .1,  dec: .1, sus: .85, rel: 1.1, vol: -2 },
+    'cello':       { osc: 'sawtooth', cut: 2000, att: .12, dec: .1, sus: .85, rel: 1.5, vol: -1 },
+    'double bass': { osc: 'sawtooth', cut: 1400, att: .15, dec: .1, sus: .85, rel: 1.8, vol: -3 },
+    'piano':       { osc: 'triangle', cut: 5200, att: .004, dec: .45, sus: .18, rel: 1.4, vol: 2 },
+    'flute':       { osc: 'sine',     cut: 3600, att: .06, dec: .1, sus: .9,  rel: .35, vol: 1 },
+    'oboe':        { osc: 'sawtooth', cut: 2400, att: .05, dec: .1, sus: .85, rel: .3,  vol: -2 },
+    'clarinet':    { osc: 'square',   cut: 2200, att: .05, dec: .1, sus: .85, rel: .3,  vol: -3 },
+    'bassoon':     { osc: 'sawtooth', cut: 1500, att: .07, dec: .1, sus: .85, rel: .4,  vol: -2 },
+    'saxophone':   { osc: 'sawtooth', cut: 2600, att: .06, dec: .1, sus: .85, rel: .35, vol: -2 },
+    'trumpet':     { osc: 'sawtooth', cut: 3800, att: .04, dec: .1, sus: .85, rel: .3,  vol: -3 },
+    'horn':        { osc: 'sawtooth', cut: 1800, att: .09, dec: .1, sus: .85, rel: .5,  vol: -2 },
+    'trombone':    { osc: 'sawtooth', cut: 2000, att: .07, dec: .1, sus: .85, rel: .4,  vol: -2 },
+    'tuba':        { osc: 'sawtooth', cut: 1200, att: .09, dec: .1, sus: .85, rel: .5,  vol: -1 },
+    'harp':        { osc: 'triangle', cut: 6000, att: .003, dec: .8, sus: .05, rel: 1.6, vol: 1 },
+    'guitar':      { osc: 'triangle', cut: 3800, att: .003, dec: .35, sus: .08, rel: .8, vol: 1 },
+    'organ':       { osc: 'square',   cut: 3000, att: .03, dec: .05, sus: .95, rel: .25, vol: -5 },
+    'voice':       { osc: 'sine',     cut: 2400, att: .14, dec: .1, sus: .9,  rel: .6,  vol: 0 }
+  };
+
+  function makeDrums(destination) {
+    var kick = new Tone.MembraneSynth({ pitchDecay: .04, octaves: 7,
+      envelope: { attack: .001, decay: .38, sustain: .01, release: .4 } }).connect(destination);
+    var tom = new Tone.MembraneSynth({ pitchDecay: .02, octaves: 4,
+      envelope: { attack: .001, decay: .3, sustain: .01, release: .3 } }).connect(destination);
+    var snareFilter = new Tone.Filter({ frequency: 1800, type: 'highpass' }).connect(destination);
+    var snare = new Tone.NoiseSynth({ noise: { type: 'white' },
+      envelope: { attack: .001, decay: .16, sustain: 0, release: .08 } }).connect(snareFilter);
+    var hatFilter = new Tone.Filter({ frequency: 7500, type: 'highpass' }).connect(destination);
+    var hat = new Tone.NoiseSynth({ noise: { type: 'white' },
+      envelope: { attack: .001, decay: .05, sustain: 0, release: .03 } }).connect(hatFilter);
+    var openHat = new Tone.NoiseSynth({ noise: { type: 'white' },
+      envelope: { attack: .001, decay: .35, sustain: 0, release: .2 } }).connect(hatFilter);
+    var crash = new Tone.MetalSynth({ envelope: { attack: .001, decay: 1.4, release: .8 },
+      harmonicity: 5.1, modulationIndex: 32, resonance: 5200, octaves: 1.2 }).connect(destination);
+    crash.volume.value = -14;
+    var nodes = [kick, tom, snare, hat, openHat, crash, snareFilter, hatFilter];
+    return {
+      triggerAttackRelease: function (pitch, dur, time) {
+        try {
+          if (pitch === 'C2') kick.triggerAttackRelease('C1', '8n', time);
+          else if (pitch === 'D2') snare.triggerAttackRelease('16n', time);
+          else if (pitch === 'F#2') hat.triggerAttackRelease('32n', time);
+          else if (pitch === 'Bb2' || pitch === 'A#2') openHat.triggerAttackRelease('8n', time);
+          else if (pitch === 'C#3') crash.triggerAttackRelease('C6', '2n', time);
+          else if (pitch === 'D#3' || pitch === 'Eb3') hat.triggerAttackRelease('16n', time);
+          else tom.triggerAttackRelease(pitch, '8n', time);
+        } catch (e) {}
+      },
+      releaseAll: function () {},
+      dispose: function () { nodes.forEach(function (n) { try { n.dispose(); } catch (e) {} }); }
+    };
+  }
+
+  buildSynths = async function (data) {
+    Object.values(synths).forEach(function (s) { try { s.dispose(); } catch (e) {} });
+    Object.values(volNodes).forEach(function (v) { try { v.dispose(); } catch (e) {} });
+    synths = {}; volNodes = {};
+    var rev = new Tone.Reverb({ decay: 3, wet: 0.28 });
+    await rev.ready;
+    var master = new Tone.Volume(-3).toDestination();
+    rev.connect(master);
+    data.voices.forEach(function (v) {
+      var k = (v.instrument || svInstrumentFor(v.name) || 'piano').toLowerCase();
+      var vol = new Tone.Volume(k === 'drums' ? -2 : (RECIPES[k] || RECIPES.piano).vol);
+      vol.connect(rev);
+      if (k === 'drums') {
+        synths[v.name] = makeDrums(vol);
+      } else {
+        var r = RECIPES[k] || RECIPES.piano;
+        var flt = new Tone.Filter({ frequency: r.cut, type: 'lowpass', rolloff: -24 });
+        var sy = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: r.osc },
+          envelope: { attack: r.att, decay: r.dec, sustain: r.sus, release: r.rel }
+        });
+        sy.chain(flt, vol);
+        synths[v.name] = sy;
+      }
+      volNodes[v.name] = vol;
+    });
+  };
+
+  // MIDI export with a program per instrument; drums on channel 10.
+  var PROGS = {
+    'violin': 40, 'viola': 41, 'cello': 42, 'double bass': 43, 'piano': 0,
+    'flute': 73, 'oboe': 68, 'clarinet': 71, 'bassoon': 70, 'saxophone': 65,
+    'trumpet': 56, 'horn': 60, 'trombone': 57, 'tuba': 58, 'harp': 46,
+    'guitar': 24, 'organ': 19, 'voice': 52, 'drums': 0
+  };
+  var origExport = exportMIDI;
+  exportMIDI = function () {
+    if (!musicData || !baseEvents.length) return origExport();
+    var PPQ = 480, usPerBeat = Math.round(60000000 / curTempo);
+    var byVoice = {}; voiceNames.forEach(function (vn) { byVoice[vn] = []; });
+    baseEvents.forEach(function (ev) { if (byVoice[ev.vn]) byVoice[ev.vn].push(ev); });
+    var all = [];
+    all = all.concat([0x4D, 0x54, 0x68, 0x64]); all = all.concat(int32(6));
+    all = all.concat(int16(1)); all = all.concat(int16(voiceNames.length + 1)); all = all.concat(int16(PPQ));
+    var tt = [0x00, 0xFF, 0x51, 0x03, (usPerBeat >> 16) & 0xFF, (usPerBeat >> 8) & 0xFF, usPerBeat & 0xFF];
+    var tn = musicData.title || 'ScoreVoice';
+    tt = tt.concat([0x00, 0xFF, 0x03, tn.length]);
+    for (var ci = 0; ci < tn.length; ci++) tt.push(tn.charCodeAt(ci) & 0xFF);
+    tt = tt.concat([0x00, 0xFF, 0x2F, 0x00]);
+    all = all.concat([0x4D, 0x54, 0x72, 0x6B]).concat(int32(tt.length)).concat(tt);
+    var instByName = {};
+    (musicData.voices || []).forEach(function (v) { instByName[v.name] = (v.instrument || '').toLowerCase(); });
+    voiceNames.forEach(function (vn, vi) {
+      var inst = instByName[vn] || svInstrumentFor(vn);
+      var ch = inst === 'drums' ? 9 : (vi % 9) + (vi >= 9 ? 1 : 0);
+      if (ch > 15) ch = 15;
+      var prog = PROGS[inst] !== undefined ? PROGS[inst] : 0;
+      var mev = [];
+      (byVoice[vn] || []).forEach(function (ev) {
+        var midi = noteNameToMidi(ev.pitch); if (midi === null) return;
+        var st = Math.round(ev.beatT * PPQ), dur = Math.max(1, Math.round(ev.beatD * PPQ));
+        mev.push({ tick: st, type: 'on', midi: midi });
+        mev.push({ tick: st + dur, type: 'off', midi: midi });
+      });
+      mev.sort(function (a, b) { return a.tick - b.tick || (a.type === 'off' ? -1 : 1); });
+      var tb = [0x00, 0xFF, 0x03, vn.length];
+      for (var i = 0; i < vn.length; i++) tb.push(vn.charCodeAt(i) & 0xFF);
+      tb = tb.concat([0x00, 0xC0 | ch, prog]);
+      var cur = 0;
+      mev.forEach(function (ev) {
+        tb = tb.concat(writeVarLen(ev.tick - cur)); cur = ev.tick;
+        tb = tb.concat(ev.type === 'on' ? [0x90 | ch, ev.midi, 80] : [0x80 | ch, ev.midi, 0]);
+      });
+      tb = tb.concat([0x00, 0xFF, 0x2F, 0x00]);
+      all = all.concat([0x4D, 0x54, 0x72, 0x6B]).concat(int32(tb.length)).concat(tb);
+    });
+    var blob = new Blob([new Uint8Array(all)], { type: 'audio/midi' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = ((musicData.title || 'scorevoice').replace(/[^a-z0-9]/gi, '_').toLowerCase()) + '.mid';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  };
 })();
