@@ -102,6 +102,8 @@ async function svTranscribeImage(b64, mime, label) {
 }
 
 
+// NOTE: contrast cleanup tested 2026-12-15 on the Lament and reduced
+// extracted notes (1,153 -> 1,095), so it is not applied. Kept for reference.
 // Gentle scan cleanup for handwritten/faint scores: grayscale plus a
 // percentile contrast stretch. Deliberately mild so thin staff lines
 // and pencil marks survive; no binarisation.
@@ -150,7 +152,6 @@ async function svEnhanceImageB64(b64, mime) {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    svEnhanceCanvas(canvas);
     return { b64: canvas.toDataURL('image/jpeg', 0.92).split(',')[1], mime: 'image/jpeg' };
   } catch (e) {
     return { b64: b64, mime: mime };
@@ -196,7 +197,6 @@ async function svRenderPage(doc, pageNum) {
   // rows; scanned music pages have no text. Typeset music has strong
   // staff rows, so it passes despite its text.
   var isMusic = staffRows >= 12 && !(textLen > 40 && staffRows < 30);
-  svEnhanceCanvas(canvas);
   var b64 = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
   return { pageNum: pageNum, isMusic: isMusic, staffRows: staffRows, darkRatio: dark / sampled, b64: b64 };
 }
