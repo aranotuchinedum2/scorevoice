@@ -734,3 +734,94 @@ function svUpdateExtractedCount() {
   }
   decorate();
 })();
+
+/* ---------- Free demo mode: samples + waitlist, private access code ---------- */
+var SV_ACCESS_HASH='7826737cc4a39861ca13d49b06dcbd7935a40fa449169458249e7ade4548266a';
+var svUnlocked=false;
+function svN(p,d){return{pitch:p,duration:d};}
+function svRest(d){return{pitch:'rest',duration:d};}
+var SV_SAMPLES=[
+ {label:'▶ Sample: Mary Had a Little Lamb (Piano)',score:{title:'Mary Had a Little Lamb',keySignature:'C major',timeSignature:'4/4',tempo:80,totalMeasures:8,pageCount:1,voices:[
+  {name:'Piano (Right Hand)',instrument:'piano',measures:[
+   {number:1,notes:[svN('E4','4n'),svN('D4','4n'),svN('C4','4n'),svN('D4','4n')]},
+   {number:2,notes:[svN('E4','4n'),svN('E4','4n'),svN('E4','2n')]},
+   {number:3,notes:[svN('D4','4n'),svN('D4','4n'),svN('D4','2n')]},
+   {number:4,notes:[svN('E4','4n'),svN('G4','4n'),svN('G4','2n')]},
+   {number:5,notes:[svN('E4','4n'),svN('D4','4n'),svN('C4','4n'),svN('D4','4n')]},
+   {number:6,notes:[svN('E4','4n'),svN('E4','4n'),svN('E4','4n'),svN('E4','4n')]},
+   {number:7,notes:[svN('D4','4n'),svN('D4','4n'),svN('E4','4n'),svN('D4','4n')]},
+   {number:8,notes:[svN('C4','1n')]}]},
+  {name:'Piano (Left Hand)',instrument:'piano',measures:[
+   {number:1,notes:[svN('C3','2n'),svN('G2','2n')]},
+   {number:2,notes:[svN('C3','2n'),svN('C3','2n')]},
+   {number:3,notes:[svN('G2','2n'),svN('G2','2n')]},
+   {number:4,notes:[svN('C3','2n'),svN('G2','2n')]},
+   {number:5,notes:[svN('C3','2n'),svN('G2','2n')]},
+   {number:6,notes:[svN('C3','2n'),svN('C3','2n')]},
+   {number:7,notes:[svN('G2','2n'),svN('G2','2n')]},
+   {number:8,notes:[svN('C3','1n')]}]}]}},
+ {label:'▶ Sample: Canon in D (Strings)',score:{title:'Canon in D — Pachelbel (excerpt)',keySignature:'D major',timeSignature:'4/4',tempo:72,totalMeasures:4,pageCount:1,voices:[
+  {name:'Violin I',instrument:'violin',measures:[
+   {number:1,notes:[svN('F#5','2n'),svN('E5','2n')]},
+   {number:2,notes:[svN('D5','2n'),svN('C#5','2n')]},
+   {number:3,notes:[svN('B4','2n'),svN('A4','2n')]},
+   {number:4,notes:[svN('B4','2n'),svN('C#5','2n')]}]},
+  {name:'Violin II',instrument:'violin',measures:[
+   {number:1,notes:[svN('D5','4n'),svN('C#5','4n'),svN('B4','4n'),svN('A4','4n')]},
+   {number:2,notes:[svN('G4','4n'),svN('F#4','4n'),svN('G4','4n'),svN('E4','4n')]},
+   {number:3,notes:[svN('D4','4n'),svN('F#4','4n'),svN('A4','4n'),svN('G4','4n')]},
+   {number:4,notes:[svN('F#4','4n'),svN('D4','4n'),svN('F#4','4n'),svN('E4','4n')]}]},
+  {name:'Viola',instrument:'viola',measures:[
+   {number:1,notes:[svN('A4','2n'),svN('A3','2n')]},
+   {number:2,notes:[svN('B3','2n'),svN('F#3','2n')]},
+   {number:3,notes:[svN('G3','2n'),svN('D3','2n')]},
+   {number:4,notes:[svN('G3','2n'),svN('A3','2n')]}]},
+  {name:'Cello',instrument:'cello',measures:[
+   {number:1,notes:[svN('D3','2n'),svN('A2','2n')]},
+   {number:2,notes:[svN('B2','2n'),svN('F#2','2n')]},
+   {number:3,notes:[svN('G2','2n'),svN('D2','2n')]},
+   {number:4,notes:[svN('G2','2n'),svN('A2','2n')]}]},
+  {name:'Double Bass',instrument:'double bass',measures:[
+   {number:1,notes:[svN('D2','2n'),svN('A1','2n')]},
+   {number:2,notes:[svN('B1','2n'),svN('F#1','2n')]},
+   {number:3,notes:[svN('G1','2n'),svN('D2','2n')]},
+   {number:4,notes:[svN('G1','2n'),svN('A1','2n')]}]}]}}
+];
+function svLoadSample(i){
+  var s=JSON.parse(JSON.stringify(SV_SAMPLES[i].score));
+  scoreData=s;
+  eb.style.display='none';ld.style.display='none';
+  buildPlayer(s);
+  pl.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function svCheckAccess(){
+  try{
+    var q=new URLSearchParams(location.search).get('access');
+    if(q)localStorage.setItem('sv-access',q);
+    var code=localStorage.getItem('sv-access')||'';
+    if(!code||!window.crypto||!crypto.subtle)return;
+    var buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code));
+    var hex=Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+    if(hex===SV_ACCESS_HASH){svUnlocked=true;var bn=document.getElementById('sv-demo-banner');if(bn)bn.remove();}
+  }catch(e){}
+}
+(function svDemoInit(){
+  var banner=document.createElement('div');banner.id='sv-demo-banner';banner.className='sv-demo-banner';
+  banner.innerHTML='<strong>Free demo.</strong> Play the sample scores below — uploads open soon. '+
+    '<a href="mailto:thecreativejockey@gmail.com?subject=ScoreVoice%20waitlist">Join the waitlist</a>';
+  cb.parentNode.insertBefore(banner,cb);
+  var row=document.createElement('div');row.className='sv-sample-row';
+  SV_SAMPLES.forEach(function(s,i){
+    var b=document.createElement('button');b.type='button';b.className='sv-sample-btn';b.textContent=s.label;
+    b.onclick=function(){svLoadSample(i);};
+    row.appendChild(b);
+  });
+  cb.parentNode.insertBefore(row,cb.nextSibling);
+  cb.addEventListener('click',function(e){
+    if(svUnlocked)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    eb.textContent='Uploads are opening soon. Play a free sample below, or join the waitlist from the banner above.';
+    eb.style.display='block';
+  },true);
+  svCheckAccess();
+})();
