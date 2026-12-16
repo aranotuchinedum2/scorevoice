@@ -415,14 +415,15 @@ function svUpdateExtractedCount() {
   var busy = false;
   function polish() {
     if (busy) return;
-    var t = playb.textContent || '';
+    var t = (playb.textContent || '').trim();
+    // Empty text means our SVG is already in place. Comparing innerHTML
+    // here loops forever, because the browser reserialises the SVG
+    // differently from the string we set.
+    if (!t) return;
     var isPause = t.indexOf('▮') !== -1 || t.indexOf('❚') !== -1;
-    var want = isPause ? pauseSvg : playSvg;
-    if (playb.innerHTML !== want) {
-      busy = true;
-      playb.innerHTML = want;
-      busy = false;
-    }
+    busy = true;
+    playb.innerHTML = isPause ? pauseSvg : playSvg;
+    busy = false;
   }
   if (typeof MutationObserver !== 'undefined') {
     new MutationObserver(polish).observe(playb, { childList: true, characterData: true, subtree: true });
