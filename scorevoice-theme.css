@@ -123,7 +123,7 @@ input[type=range]::-webkit-slider-thumb{background:#c9a227}
 #playb svg,#stopb svg{display:block}
 
 /* Extracted notes — live highlight */
-.ng{max-height:150px;scroll-behavior:smooth}
+.ng{max-height:150px;scroll-behavior:smooth;position:relative;overflow-y:auto}
 .nc{transition:background .12s,color .12s,transform .12s}
 .nc.active{
   background:#c9a227;border-color:#e3c04a;color:#1c1507;

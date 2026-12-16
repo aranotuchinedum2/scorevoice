@@ -490,7 +490,15 @@ function svUpdateExtractedCount() {
     active.forEach(function (i) { if (chips[i]) chips[i].classList.add('active'); });
     lastActive = active;
     if (active.length && chips[active[0]]) {
-      chips[active[0]].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      // Scroll only inside the notes box, never the whole page.
+      var ngBox = document.getElementById('ng');
+      var chip = chips[active[0]];
+      if (ngBox && chip) {
+        var target = chip.offsetTop - ngBox.clientHeight / 2 + chip.offsetHeight / 2;
+        if (Math.abs(ngBox.scrollTop - target) > 24) {
+          ngBox.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+        }
+      }
     }
   }, 90);
 })();
