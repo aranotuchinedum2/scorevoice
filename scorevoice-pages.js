@@ -741,7 +741,7 @@ var svUnlocked=false;
 function svN(p,d){return{pitch:p,duration:d};}
 function svRest(d){return{pitch:'rest',duration:d};}
 var SV_SAMPLES=[
- {label:'▶ Sample: Mary Had a Little Lamb (Piano)',score:{title:'Mary Had a Little Lamb',keySignature:'C major',timeSignature:'4/4',tempo:80,totalMeasures:8,pageCount:1,voices:[
+ {label:'▶ Sample: Mary Had a Little Lamb (Piano)',score:{title:'Mary Had a Little Lamb',keySignature:'C major',timeSignature:[4,4],tempo:80,totalMeasures:8,pageCount:1,voices:[
   {name:'Piano (Right Hand)',instrument:'piano',measures:[
    {number:1,notes:[svN('E4','4n'),svN('D4','4n'),svN('C4','4n'),svN('D4','4n')]},
    {number:2,notes:[svN('E4','4n'),svN('E4','4n'),svN('E4','2n')]},
@@ -760,7 +760,7 @@ var SV_SAMPLES=[
    {number:6,notes:[svN('C3','2n'),svN('C3','2n')]},
    {number:7,notes:[svN('G2','2n'),svN('G2','2n')]},
    {number:8,notes:[svN('C3','1n')]}]}]}},
- {label:'▶ Sample: Canon in D (Strings)',score:{title:'Canon in D — Pachelbel (excerpt)',keySignature:'D major',timeSignature:'4/4',tempo:72,totalMeasures:4,pageCount:1,voices:[
+ {label:'▶ Sample: Canon in D (Strings)',score:{title:'Canon in D — Pachelbel (excerpt)',keySignature:'D major',timeSignature:[4,4],tempo:72,totalMeasures:4,pageCount:1,voices:[
   {name:'Violin I',instrument:'violin',measures:[
    {number:1,notes:[svN('F#5','2n'),svN('E5','2n')]},
    {number:2,notes:[svN('D5','2n'),svN('C#5','2n')]},
