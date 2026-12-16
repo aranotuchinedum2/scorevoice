@@ -101,12 +101,68 @@ async function svTranscribeImage(b64, mime, label) {
   throw lastErr;
 }
 
+
+// Gentle scan cleanup for handwritten/faint scores: grayscale plus a
+// percentile contrast stretch. Deliberately mild so thin staff lines
+// and pencil marks survive; no binarisation.
+function svEnhanceCanvas(canvas) {
+  var ctx = canvas.getContext('2d');
+  var imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  var d = imageData.data;
+  var hist = new Array(256).fill(0);
+  var total = canvas.width * canvas.height;
+  for (var i = 0; i < d.length; i += 4) {
+    var lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+    hist[lum]++;
+  }
+  function percentile(p) {
+    var need = total * p, acc = 0;
+    for (var v = 0; v < 256; v++) { acc += hist[v]; if (acc >= need) return v; }
+    return 255;
+  }
+  var lo = percentile(0.01), hi = percentile(0.99);
+  if (hi - lo < 40) { lo = Math.max(0, lo - 20); hi = Math.min(255, hi + 20); }
+  var scale = 255 / Math.max(1, hi - lo);
+  for (var j = 0; j < d.length; j += 4) {
+    var g = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+    var out = (g - lo) * scale;
+    // Slight gamma lift for faint pencil without blowing out paper.
+    out = 255 * Math.pow(Math.max(0, Math.min(255, out)) / 255, 0.92);
+    d[j] = d[j + 1] = d[j + 2] = out;
+  }
+  ctx.putImageData(imageData, 0, 0);
+  return canvas;
+}
+
+async function svEnhanceImageB64(b64, mime) {
+  try {
+    var img = new Image();
+    await new Promise(function (resolve, reject) {
+      img.onload = resolve; img.onerror = reject;
+      img.src = 'data:' + mime + ';base64,' + b64;
+    });
+    var targetW = Math.min(2400, Math.max(img.naturalWidth, Math.min(1800, img.naturalWidth * 2)));
+    var ratio = targetW / img.naturalWidth;
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * ratio);
+    canvas.height = Math.round(img.naturalHeight * ratio);
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    svEnhanceCanvas(canvas);
+    return { b64: canvas.toDataURL('image/jpeg', 0.92).split(',')[1], mime: 'image/jpeg' };
+  } catch (e) {
+    return { b64: b64, mime: mime };
+  }
+}
+
 // Render one PDF page to a JPEG and decide whether it is a music page.
 // Music pages have many long horizontal staff lines; cover, copyright
 // and blank pages do not.
 async function svRenderPage(doc, pageNum) {
   var page = await doc.getPage(pageNum);
-  var vp = page.getViewport({ scale: 2.2 });
+  var vp = page.getViewport({ scale: 3.0 });
   var canvas = document.createElement('canvas');
   canvas.width = Math.round(vp.width);
   canvas.height = Math.round(vp.height);
@@ -140,7 +196,8 @@ async function svRenderPage(doc, pageNum) {
   // rows; scanned music pages have no text. Typeset music has strong
   // staff rows, so it passes despite its text.
   var isMusic = staffRows >= 12 && !(textLen > 40 && staffRows < 30);
-  var b64 = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+  svEnhanceCanvas(canvas);
+  var b64 = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
   return { pageNum: pageNum, isMusic: isMusic, staffRows: staffRows, darkRatio: dark / sampled, b64: b64 };
 }
 
@@ -256,7 +313,8 @@ async function convertPages() {
     if (!fileIsPDF) {
       lt.textContent = 'Reading the score…';
       lstep.textContent = 'AI reading notation…';
-      var single = await svTranscribeImage(fileB64, fileMime, 'this page');
+      var enhanced = await svEnhanceImageB64(fileB64, fileMime);
+      var single = await svTranscribeImage(enhanced.b64, enhanced.mime, 'this page');
       if (!single) throw new Error('No musical notation found in this image.');
       merged = svMergePages([single]);
     } else {
