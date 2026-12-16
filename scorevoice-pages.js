@@ -60,7 +60,7 @@ function svCountHeads(data) {
 async function svCallModel(content) {
   var res = await fetch(SV_WORKER, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-sv-access': (localStorage.getItem('sv-access') || '') },
     body: JSON.stringify({
       model: SV_MODEL,
       max_tokens: 32000,
