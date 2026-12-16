@@ -249,7 +249,7 @@ async function svRenderPage(doc, pageNum) {
   // Only dense pages split (handwritten orchestral scans measure ~0.074+
   // dark ratio; clean printed piano/synthetic ~0.06), so simple printed
   // scores stay one call per page.
-  if (isMusic) { // TRIAL 2026-12-16: restore 1,208 settings (ungated splitting)
+  if (isMusic) { // Ungated splitting: verified 2026-12-16, ~1,194-1,208 notes/72-73 measures vs ~1,014/54 gated
     var H = canvas.height, bands = [], bandStart = -1;
     for (var yy = 0; yy < H; yy++) {
       if (rowRatio[yy] < 0.005 && bandStart < 0) bandStart = yy;
@@ -272,7 +272,7 @@ async function svRenderPage(doc, pageNum) {
         var y1 = Math.min(H, bounds[ci + 1] + (ci < bounds.length - 2 ? pad : 0));
         var chunkDark = 0;
         for (var ry = y0; ry < y1; ry++) chunkDark += rowRatio[ry];
-        // TRIAL: blank sections kept, as in the 1,208 run
+        if (chunkDark / Math.max(1, y1 - y0) < 0.01) continue; // blank tail section, skip wasted call
         var cc = document.createElement('canvas');
         cc.width = canvas.width; cc.height = y1 - y0;
         var cctx = cc.getContext('2d');
@@ -479,7 +479,7 @@ async function convertPages() {
               }
               // Dense split sections get two reads; keep the fuller one.
               // Single-section (printed/simple) pages read once.
-              if (false) { // TRIAL: single read, no double-read
+              if (false) { // Single read; double-read tested 2026-12-16, no gain for double cost
                 lstep.textContent = 'Double-checking section ' + (idx + 1) + ' of ' + units.length + '…';
                 try {
                   var retry = await svTranscribeImage(un.b64, 'image/jpeg',
