@@ -378,3 +378,34 @@ function svUpdateExtractedCount() {
   }
   svUpdateExtractedCount();
 })();
+
+// Replace the chunky text glyphs on play/pause/stop with clean SVG icons.
+(function () {
+  var playSvg = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M8 5.5v13l11-6.5z" fill="#1c1507"/></svg>';
+  var pauseSvg = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<rect x="6" y="5" width="4" height="14" rx="1.2" fill="#1c1507"/>' +
+    '<rect x="14" y="5" width="4" height="14" rx="1.2" fill="#1c1507"/></svg>';
+  var stopSvg = '<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/></svg>';
+  var stopb = document.getElementById('stopb');
+  if (stopb) stopb.innerHTML = stopSvg;
+  var playb = document.getElementById('playb');
+  if (!playb) return;
+  var busy = false;
+  function polish() {
+    if (busy) return;
+    var t = playb.textContent || '';
+    var isPause = t.indexOf('▮') !== -1 || t.indexOf('❚') !== -1;
+    var want = isPause ? pauseSvg : playSvg;
+    if (playb.innerHTML !== want) {
+      busy = true;
+      playb.innerHTML = want;
+      busy = false;
+    }
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(polish).observe(playb, { childList: true, characterData: true, subtree: true });
+  }
+  polish();
+})();
