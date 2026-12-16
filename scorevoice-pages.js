@@ -1124,3 +1124,104 @@ async function svCheckAccess(){
   function start() { enhance(); obs.observe(document.body, { childList: true, subtree: true }); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+// Download MP3: offline-render the transcription and encode it.
+(function () {
+  function loadLame() {
+    return new Promise(function (res, rej) {
+      if (window.lamejs) return res();
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
+      s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
+  async function downloadMP3(btn) {
+    if (typeof musicData === 'undefined' || !musicData || !window.baseEvents && typeof baseEvents === 'undefined') return;
+    var events = (typeof baseEvents !== 'undefined') ? baseEvents : [];
+    if (!events.length) return;
+    btn.disabled = true; var label = btn.textContent; btn.textContent = 'Rendering MP3…';
+    try {
+      await loadLame();
+      var tempo = (typeof curTempo !== 'undefined' && curTempo) ? curTempo : 120;
+      var secPerBeat = 60 / tempo;
+      var endBeat = Math.max.apply(null, events.map(function (e) { return e.beatT + e.beatD; }));
+      var duration = endBeat * secPerBeat + 3;
+      var instByName = {};
+      (musicData.voices || []).forEach(function (v) { instByName[v.name] = (v.instrument || 'piano').toLowerCase(); });
+      var buffer = await Tone.Offline(async function () {
+        var rev = new Tone.Reverb({ decay: 3, wet: 0.28 });
+        await rev.ready;
+        var master = new Tone.Volume(-3).toDestination();
+        rev.connect(master);
+        var synths = {};
+        Object.keys(instByName).forEach(function (name) {
+          var k = instByName[name];
+          var vol = new Tone.Volume(k === 'drums' ? -2 : -8);
+          vol.connect(rev);
+          var osc = (k === 'piano' || k === 'harp' || k === 'guitar') ? 'triangle'
+            : (k === 'flute' || k === 'voice' || k === 'organ') ? 'sine' : 'sawtooth';
+          var flt = new Tone.Filter({ frequency: k === 'double bass' || k === 'cello' ? 1200 : 3200, type: 'lowpass' });
+          var sy = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: osc },
+            envelope: { attack: 0.03, decay: 0.2, sustain: 0.7, release: 0.8 }
+          });
+          sy.chain(flt, vol);
+          synths[name] = sy;
+        });
+        events.forEach(function (ev) {
+          var sy = synths[ev.vn]; if (!sy) return;
+          try {
+            sy.triggerAttackRelease(ev.pitch, Math.max(0.1, ev.beatD * secPerBeat), ev.beatT * secPerBeat, 0.8);
+          } catch (e) {}
+        });
+      }, duration);
+      var left = buffer.getChannelData(0);
+      var right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
+      var enc = new lamejs.Mp3Encoder(2, buffer.sampleRate, 192);
+      var parts = [];
+      var BLOCK = 1152;
+      function to16(arr, start, len) {
+        var out = new Int16Array(len);
+        for (var i = 0; i < len; i++) {
+          var v = Math.max(-1, Math.min(1, arr[start + i] || 0));
+          out[i] = v < 0 ? v * 32768 : v * 32767;
+        }
+        return out;
+      }
+      for (var i = 0; i < left.length; i += BLOCK) {
+        var len = Math.min(BLOCK, left.length - i);
+        var data = enc.encodeBuffer(to16(left, i, len), to16(right, i, len));
+        if (data.length) parts.push(new Uint8Array(data));
+      }
+      var tail = enc.flush();
+      if (tail.length) parts.push(new Uint8Array(tail));
+      var blob = new Blob(parts, { type: 'audio/mpeg' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = ((musicData.title || 'scorevoice').replace(/[^a-z0-9]/gi, '_').toLowerCase()) + '.mp3';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    } catch (e) {
+      alert('MP3 render failed: ' + e.message);
+    }
+    btn.disabled = false; btn.textContent = label;
+  }
+  function addButton() {
+    document.querySelectorAll('button').forEach(function (b) {
+      if (!/export midi/i.test(b.textContent) || b.dataset.svMp3) return;
+      b.dataset.svMp3 = '1';
+      var mp3 = document.createElement('button');
+      mp3.type = 'button';
+      mp3.textContent = 'Download MP3';
+      mp3.className = b.className;
+      mp3.style.marginLeft = '8px';
+      mp3.addEventListener('click', function () { downloadMP3(mp3); });
+      b.parentNode.insertBefore(mp3, b.nextSibling);
+    });
+  }
+  var obs = new MutationObserver(addButton);
+  function start() { addButton(); obs.observe(document.body, { childList: true, subtree: true }); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
