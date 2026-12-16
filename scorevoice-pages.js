@@ -1198,7 +1198,7 @@ async function svCheckAccess(){
         var pl = players[ev.vn]; if (!pl) return;
         try {
           pl.play(ev.pitch, ev.beatT * secPerBeat, {
-            duration: Math.max(0.15, ev.beatD * secPerBeat), gain: 0.85
+            duration: Math.max(0.15, ev.beatD * secPerBeat), gain: 1.25
           });
         } catch (e) {}
       });
