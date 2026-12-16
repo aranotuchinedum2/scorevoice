@@ -645,3 +645,53 @@ function svUpdateExtractedCount() {
     if (el.textContent.trim() === 'String Voices') el.textContent = 'Voices';
   });
 })();
+
+// Per-voice instrument picker: change any voice's instrument after
+// transcription, whatever the score originally said.
+(function () {
+  var OPTIONS = [
+    ['violin', 'Violin'], ['viola', 'Viola'], ['cello', 'Cello'],
+    ['double bass', 'Double Bass'], ['piano', 'Piano'], ['flute', 'Flute'],
+    ['oboe', 'Oboe'], ['clarinet', 'Clarinet'], ['bassoon', 'Bassoon'],
+    ['saxophone', 'Saxophone'], ['trumpet', 'Trumpet'], ['horn', 'Horn'],
+    ['trombone', 'Trombone'], ['tuba', 'Tuba'], ['harp', 'Harp'],
+    ['guitar', 'Guitar'], ['organ', 'Organ'], ['voice', 'Voice'],
+    ['drums', 'Drums']
+  ];
+  var vl = document.getElementById('vl');
+  if (!vl) return;
+
+  function decorate() {
+    if (typeof musicData === 'undefined' || !musicData || !musicData.voices) return;
+    var rows = vl.querySelectorAll('.vi');
+    rows.forEach(function (row, i) {
+      if (row.querySelector('.sv-inst')) return;
+      var voice = musicData.voices[i];
+      if (!voice) return;
+      var sel = document.createElement('select');
+      sel.className = 'sv-inst';
+      sel.title = 'Instrument for ' + voice.name;
+      OPTIONS.forEach(function (o) {
+        var opt = document.createElement('option');
+        opt.value = o[0]; opt.textContent = o[1];
+        sel.appendChild(opt);
+      });
+      sel.value = (voice.instrument || svInstrumentFor(voice.name) || 'piano').toLowerCase();
+      sel.addEventListener('change', async function () {
+        voice.instrument = sel.value;
+        await buildSynths(musicData);
+        var anyMuteSolo = voiceNames.some(function (n) {
+          return muteState[n] || soloState[n];
+        });
+        if (anyMuteSolo && typeof applyMuteSolo === 'function') applyMuteSolo();
+      });
+      var btns = row.querySelector('.vbtns');
+      if (btns) row.insertBefore(sel, btns); else row.appendChild(sel);
+    });
+  }
+
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(decorate).observe(vl, { childList: true });
+  }
+  decorate();
+})();
