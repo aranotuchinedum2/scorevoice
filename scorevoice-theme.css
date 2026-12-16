@@ -155,3 +155,11 @@ input[type=range]::-webkit-slider-thumb{background:#c9a227}
 .sv-waitlist-email{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:10px;border:1px solid rgba(201,162,39,.5);background:#14100a;color:#f3e9cf;font-size:16px;margin-bottom:12px}
 .sv-waitlist-join{width:100%;padding:12px;border-radius:999px;border:none;background:#c9a227;color:#14100a;font-size:16px;font-weight:700;cursor:pointer}
 .sv-waitlist-msg{min-height:20px;margin:12px 0 0!important;font-size:14px}
+
+.sv-pdf-preview{display:flex;align-items:center;gap:12px;width:100%;max-width:420px;margin:14px auto;padding:14px 16px;background:rgba(201,162,39,.08);border:1px dashed rgba(201,162,39,.55);border-radius:12px;color:#f3e9cf;cursor:pointer;font:inherit;text-align:left}
+.sv-pdf-icon{background:#c9a227;color:#17130a;font-weight:700;font-size:12px;padding:8px 7px;border-radius:6px;letter-spacing:.5px}
+.sv-pdf-label{flex:1}
+.sv-pdf-pages{opacity:.75;font-size:.9em}
+.sv-pdf-modal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:18px}
+.sv-pdf-frame{width:min(920px,100%);height:100%;border:0;border-radius:10px;background:#fff}
+.sv-pdf-close{position:absolute;top:12px;right:16px;z-index:1;width:40px;height:40px;border-radius:50%;border:1px solid rgba(201,162,39,.6);background:#17130a;color:#f3e9cf;font-size:24px;line-height:1;cursor:pointer}

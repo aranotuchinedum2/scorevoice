@@ -1055,3 +1055,46 @@ async function svCheckAccess(){
   },true);
   svCheckAccess();
 })();
+
+// PDF preview: small tappable box instead of an inline multi-page embed.
+// Tapping opens the full PDF in a popup to scroll through.
+(function () {
+  function enhancePdfPreview() {
+    document.querySelectorAll('embed, iframe, object').forEach(function (el) {
+      if (el.dataset.svEnhanced) return;
+      var src = el.getAttribute('src') || el.getAttribute('data') || '';
+      var type = el.getAttribute('type') || '';
+      if (!/pdf/i.test(type) && !/^data:application\/pdf/i.test(src) && !/\.pdf($|\?)/i.test(src)) return;
+      el.dataset.svEnhanced = '1';
+      var box = document.createElement('button');
+      box.type = 'button';
+      box.className = 'sv-pdf-preview';
+      box.innerHTML = '<span class="sv-pdf-icon">PDF</span>' +
+        '<span class="sv-pdf-label">Tap to view the full score</span>' +
+        (window.pdfPageCount ? '<span class="sv-pdf-pages">' + window.pdfPageCount + ' pages</span>' : '');
+      el.parentNode.insertBefore(box, el);
+      el.style.display = 'none';
+      box.addEventListener('click', function () {
+        var modal = document.createElement('div');
+        modal.className = 'sv-pdf-modal';
+        modal.innerHTML = '<button type="button" class="sv-pdf-close" aria-label="Close">×</button>';
+        var frame = document.createElement('iframe');
+        frame.src = src;
+        frame.className = 'sv-pdf-frame';
+        modal.appendChild(frame);
+        document.body.appendChild(modal);
+        document.body.style.overflow = 'hidden';
+        function close() { modal.remove(); document.body.style.overflow = ''; }
+        modal.querySelector('.sv-pdf-close').addEventListener('click', close);
+        modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+      });
+    });
+  }
+  var obs = new MutationObserver(enhancePdfPreview);
+  function start() {
+    enhancePdfPreview();
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) start();
+  else document.addEventListener('DOMContentLoaded', start);
+})();
