@@ -1084,10 +1084,35 @@ async function svCheckAccess(){
       var modal = document.createElement('div');
       modal.className = 'sv-pdf-modal';
       modal.innerHTML = '<button type="button" class="sv-pdf-close" aria-label="Close">×</button>';
-      var frame = document.createElement('iframe');
-      frame.src = src;
-      frame.className = 'sv-pdf-frame';
+      var frame = document.createElement('div');
+      frame.className = 'sv-pdf-frame sv-pdf-scroll';
+      frame.textContent = 'Loading pages…';
       modal.appendChild(frame);
+      // Render pages ourselves: iOS Safari's PDF viewer overflows the popup.
+      (async function () {
+        try {
+          var pdfjs = window._PDFJS;
+          var bin = atob(src.split(',')[1]);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          var pdf = await pdfjs.getDocument({ data: bytes }).promise;
+          frame.textContent = '';
+          for (var n = 1; n <= pdf.numPages; n++) {
+            var page = await pdf.getPage(n);
+            var base = page.getViewport({ scale: 1 });
+            var w = frame.clientWidth || 360;
+            var scale = Math.min(2.5, (w * (window.devicePixelRatio || 1)) / base.width);
+            var vp = page.getViewport({ scale: scale });
+            var c = document.createElement('canvas');
+            c.width = vp.width; c.height = vp.height;
+            c.className = 'sv-pdf-page';
+            frame.appendChild(c);
+            await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+          }
+        } catch (e) {
+          frame.textContent = 'Could not render the PDF pages.';
+        }
+      })();
       document.body.appendChild(modal);
       document.body.style.overflow = 'hidden';
       function close() { modal.remove(); document.body.style.overflow = ''; }

@@ -173,3 +173,5 @@ input[type=range]::-webkit-slider-thumb{background:#c9a227}
   .sv-pdf-close{top:14px;right:14px}
   .sv-pdf-preview{max-width:100%;box-sizing:border-box}
 }
+.sv-pdf-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;background:#111;padding:8px}
+.sv-pdf-page{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;border-radius:4px}
