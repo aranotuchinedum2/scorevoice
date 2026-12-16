@@ -581,6 +581,33 @@ function svUpdateExtractedCount() {
     });
   };
 
+  // Swap one voice's instrument in place, reusing its volume node and
+  // the existing reverb chain. Rebuilding every synth (and a fresh
+  // reverb) mid-playback breaks the transport, so never do that here.
+  window.svSwapInstrument = function (voice) {
+    var k = (voice.instrument || 'piano').toLowerCase();
+    var vol = volNodes[voice.name];
+    if (!vol) {
+      vol = new Tone.Volume(0).toDestination();
+      volNodes[voice.name] = vol;
+    }
+    var old = synths[voice.name];
+    if (k === 'drums') {
+      synths[voice.name] = makeDrums(vol);
+    } else {
+      var r = RECIPES[k] || RECIPES.piano;
+      var flt = new Tone.Filter({ frequency: r.cut, type: 'lowpass', rolloff: -24 });
+      var sy = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: r.osc },
+        envelope: { attack: r.att, decay: r.dec, sustain: r.sus, release: r.rel }
+      });
+      sy.chain(flt, vol);
+      synths[voice.name] = sy;
+    }
+    if (old) { try { old.releaseAll && old.releaseAll(); } catch (e) {}
+               setTimeout(function () { try { old.dispose(); } catch (e) {} }, 400); }
+  };
+
   // MIDI export with a program per instrument; drums on channel 10.
   var PROGS = {
     'violin': 40, 'viola': 41, 'cello': 42, 'double bass': 43, 'piano': 0,
@@ -679,7 +706,8 @@ function svUpdateExtractedCount() {
       sel.value = (voice.instrument || svInstrumentFor(voice.name) || 'piano').toLowerCase();
       sel.addEventListener('change', async function () {
         voice.instrument = sel.value;
-        await buildSynths(musicData);
+        if (window.svSwapInstrument) window.svSwapInstrument(voice);
+        else await buildSynths(musicData);
         var anyMuteSolo = voiceNames.some(function (n) {
           return muteState[n] || soloState[n];
         });
