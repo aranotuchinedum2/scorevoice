@@ -203,7 +203,10 @@ async function svRenderPage(doc, pageNum) {
   // Split dense pages at whitespace bands between systems so each
   // system is read zoomed-in. Up to 3 chunks, each at least 22% tall.
   var chunks = [b64];
-  if (isMusic) {
+  // Only dense pages split (handwritten orchestral scans measure ~0.074+
+  // dark ratio; clean printed piano/synthetic ~0.06), so simple printed
+  // scores stay one call per page.
+  if (isMusic && dark / sampled >= 0.07) {
     var H = canvas.height, bands = [], bandStart = -1;
     for (var yy = 0; yy < H; yy++) {
       if (rowRatio[yy] < 0.005 && bandStart < 0) bandStart = yy;
