@@ -75,6 +75,47 @@ async function svCallModel(content) {
   return svParseResponse(await res.json());
 }
 
+
+function svDurationBeats(d) {
+  var map = { '1n': 4, '2n': 2, '4n': 1, '8n': 0.5, '16n': 0.25, '32n': 0.125,
+    'd2n': 3, 'd4n': 1.5, 'd8n': 0.75, 'd16n': 0.375,
+    '4t': 2 / 3, '8t': 1 / 3, '16t': 1 / 6 };
+  return map[d] || 1;
+}
+
+// Consistency check: voices should agree on measure count, and most
+// measures should add up to the time signature. Returns problems found.
+function svValidateSection(data) {
+  var problems = [];
+  if (!data || !data.voices || !data.voices.length) return ['empty'];
+  var ts = data.timeSignature || [4, 4];
+  var expected = ts[0] * (4 / ts[1]);
+  var counts = data.voices.map(function (v) { return (v.measures || []).length; });
+  var maxC = Math.max.apply(null, counts), minC = Math.min.apply(null, counts);
+  if (maxC - minC > 0) problems.push('voices disagree on measures (' + minC + '-' + maxC + ')');
+  var total = 0, incomplete = 0;
+  data.voices.forEach(function (v) {
+    (v.measures || []).forEach(function (ms, mi) {
+      if (mi === 0 || mi === (v.measures.length - 1)) return; // pickup/final bars
+      var beats = (ms.notes || []).reduce(function (a, n) { return a + svDurationBeats(n.duration); }, 0);
+      total++;
+      if (beats < expected * 0.75) incomplete++;
+    });
+  });
+  if (total >= 4 && incomplete / total > 0.25) {
+    problems.push(incomplete + ' of ' + total + ' measures incomplete');
+  }
+  return problems;
+}
+
+function svSectionScore(data) {
+  if (!data) return -1;
+  var measures = Math.max.apply(null, (data.voices || []).map(function (v) {
+    return (v.measures || []).length;
+  }).concat([0]));
+  return svCountHeads(data) + measures * 10 - svValidateSection(data).length * 25;
+}
+
 async function svTranscribeImage(b64, mime, label) {
   var lastErr = null;
   for (var attempt = 0; attempt < 2; attempt++) {
@@ -390,6 +431,7 @@ async function convertPages() {
         });
       });
       var results = new Array(units.length);
+      var svRetriesUsed = 0;
       var done = 0, next = 0, aborted = false;
       lstep.textContent = 'Transcribing ' + units.length + ' sections…';
       async function worker() {
@@ -403,6 +445,20 @@ async function convertPages() {
               ' (one system of the score; transcribe only the measures visible in this section)'
             );
             if (!results[idx]) warnings.push('Page ' + un.pageNum + ' section ' + un.chunk + ' had no notation.');
+            else {
+              var problems = svValidateSection(results[idx]);
+              if (problems.length && svRetriesUsed < 6) {
+                svRetriesUsed++;
+                lstep.textContent = 'Section looked incomplete (' + problems.join('; ') + '), re-reading…';
+                try {
+                  var retry = await svTranscribeImage(un.b64, 'image/jpeg',
+                    'page ' + un.pageNum + ' section ' + un.chunk + ' of ' + un.of +
+                    ' (previous read was incomplete: ' + problems.join('; ') +
+                    '. Count barlines first, include every measure for every voice, and check each measure adds up to the time signature)');
+                  if (retry && svSectionScore(retry) > svSectionScore(results[idx])) results[idx] = retry;
+                } catch (e) { /* keep first read */ }
+              }
+            }
           } catch (err) {
             results[idx] = null;
             if (/credit balance/i.test(err.message)) aborted = true;
