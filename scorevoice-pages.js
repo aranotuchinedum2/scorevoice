@@ -174,6 +174,7 @@ async function svRenderPage(doc, pageNum) {
 
   var img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   var staffRows = 0, dark = 0, sampled = 0;
+  var rowRatio = new Array(canvas.height);
   for (var y = 0; y < canvas.height; y++) {
     var rowDark = 0, rowSampled = 0;
     for (var x = 0; x < canvas.width; x += 3) {
@@ -182,7 +183,8 @@ async function svRenderPage(doc, pageNum) {
       if (lum < 160) { rowDark++; dark++; }
       rowSampled++; sampled++;
     }
-    if (rowSampled && rowDark / rowSampled > 0.25) staffRows++;
+    rowRatio[y] = rowSampled ? rowDark / rowSampled : 0;
+    if (rowRatio[y] > 0.25) staffRows++;
   }
   // Handwritten staff lines are broken and light, so a music page shows
   // dozens of rows that are at least a quarter dark; cover/text pages
@@ -198,7 +200,40 @@ async function svRenderPage(doc, pageNum) {
   // staff rows, so it passes despite its text.
   var isMusic = staffRows >= 12 && !(textLen > 40 && staffRows < 30);
   var b64 = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
-  return { pageNum: pageNum, isMusic: isMusic, staffRows: staffRows, darkRatio: dark / sampled, b64: b64 };
+  // Split dense pages at whitespace bands between systems so each
+  // system is read zoomed-in. Up to 3 chunks, each at least 22% tall.
+  var chunks = [b64];
+  if (isMusic) {
+    var H = canvas.height, bands = [], bandStart = -1;
+    for (var yy = 0; yy < H; yy++) {
+      if (rowRatio[yy] < 0.005 && bandStart < 0) bandStart = yy;
+      if (rowRatio[yy] >= 0.005 && bandStart >= 0) {
+        if (yy - bandStart > H * 0.015) bands.push(Math.round((bandStart + yy) / 2));
+        bandStart = -1;
+      }
+    }
+    var splits = [], last = 0;
+    for (var bi = 0; bi < bands.length && splits.length < 2; bi++) {
+      var by = bands[bi];
+      if (by - last > H * 0.22 && H - by > H * 0.22) { splits.push(by); last = by; }
+    }
+    if (splits.length) {
+      chunks = [];
+      var bounds = [0].concat(splits).concat([H]);
+      for (var ci = 0; ci < bounds.length - 1; ci++) {
+        var pad = Math.round(H * 0.01);
+        var y0 = Math.max(0, bounds[ci] - (ci ? pad : 0));
+        var y1 = Math.min(H, bounds[ci + 1] + (ci < bounds.length - 2 ? pad : 0));
+        var cc = document.createElement('canvas');
+        cc.width = canvas.width; cc.height = y1 - y0;
+        var cctx = cc.getContext('2d');
+        cctx.fillStyle = '#ffffff'; cctx.fillRect(0, 0, cc.width, cc.height);
+        cctx.drawImage(canvas, 0, y0, canvas.width, y1 - y0, 0, 0, cc.width, cc.height);
+        chunks.push(cc.toDataURL('image/jpeg', 0.92).split(',')[1]);
+      }
+    }
+  }
+  return { pageNum: pageNum, isMusic: isMusic, staffRows: staffRows, darkRatio: dark / sampled, b64: b64, chunks: chunks };
 }
 
 function svCanonicalVoice(name) {
@@ -340,28 +375,35 @@ async function convertPages() {
       if (!musicPages.length) throw new Error('No music pages found in this PDF.');
       var skipped = rendered.length - musicPages.length;
 
-      var results = new Array(musicPages.length);
+      var units = [];
+      musicPages.forEach(function (rp) {
+        (rp.chunks || [rp.b64]).forEach(function (chunkB64, ci) {
+          units.push({ pageNum: rp.pageNum, chunk: ci + 1, of: (rp.chunks || [rp.b64]).length, b64: chunkB64 });
+        });
+      });
+      var results = new Array(units.length);
       var done = 0, next = 0, aborted = false;
-      lstep.textContent = 'Transcribing page 1 of ' + musicPages.length + '…';
+      lstep.textContent = 'Transcribing ' + units.length + ' sections…';
       async function worker() {
-        while (!aborted && next < musicPages.length) {
+        while (!aborted && next < units.length) {
           var idx = next++;
-          var rp = musicPages[idx];
+          var un = units[idx];
           try {
             results[idx] = await svTranscribeImage(
-              rp.b64, 'image/jpeg',
-              'page ' + rp.pageNum + ' of the PDF (music page ' + (idx + 1) + ' of ' + musicPages.length + ')'
+              un.b64, 'image/jpeg',
+              'page ' + un.pageNum + ' of the PDF, section ' + un.chunk + ' of ' + un.of +
+              ' (one system of the score; transcribe only the measures visible in this section)'
             );
-            if (!results[idx]) warnings.push('Page ' + rp.pageNum + ' had no notation.');
+            if (!results[idx]) warnings.push('Page ' + un.pageNum + ' section ' + un.chunk + ' had no notation.');
           } catch (err) {
             results[idx] = null;
             if (/credit balance/i.test(err.message)) aborted = true;
-            warnings.push('Page ' + rp.pageNum + ' failed: ' + err.message);
+            warnings.push('Page ' + un.pageNum + ' section ' + un.chunk + ' failed: ' + err.message);
           }
           done++;
-          lstep.textContent = done < musicPages.length
-            ? 'Transcribed ' + done + ' of ' + musicPages.length + ' music pages…'
-            : 'Stitching pages together…';
+          lstep.textContent = done < units.length
+            ? 'Transcribed ' + done + ' of ' + units.length + ' sections…'
+            : 'Stitching sections together…';
         }
       }
       var pool = [];
