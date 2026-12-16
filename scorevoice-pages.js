@@ -477,13 +477,14 @@ async function convertPages() {
                   problems.push('only ' + gotMeasures + ' measures but about ' + un.barlines + ' barlines counted');
                 }
               }
-              if (problems.length && svRetriesUsed < 6) {
-                svRetriesUsed++;
-                lstep.textContent = 'Section looked incomplete (' + problems.join('; ') + '), re-reading…';
+              // Dense split sections get two reads; keep the fuller one.
+              // Single-section (printed/simple) pages read once.
+              if (un.of > 1) {
+                lstep.textContent = 'Double-checking section ' + (idx + 1) + ' of ' + units.length + '…';
                 try {
                   var retry = await svTranscribeImage(un.b64, 'image/jpeg',
                     'page ' + un.pageNum + ' section ' + un.chunk + ' of ' + un.of +
-                    ' (previous read was incomplete: ' + problems.join('; ') +
+                    ' (second independent read; previous read may have been incomplete' + (problems.length ? ': ' + problems.join('; ') : '') +
                     '. Count barlines first, include every measure for every voice, and check each measure adds up to the time signature)');
                   if (retry && svSectionScore(retry) > svSectionScore(results[idx])) results[idx] = retry;
                 } catch (e) { /* keep first read */ }
