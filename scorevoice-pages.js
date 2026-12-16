@@ -245,7 +245,7 @@ async function svRenderPage(doc, pageNum) {
   var b64 = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
   // Split dense pages at whitespace bands between systems so each
   // system is read zoomed-in. Up to 3 chunks, each at least 22% tall.
-  var chunks = [b64];
+  var chunks = [{ b64: b64, barlines: 0 }];
   // Only dense pages split (handwritten orchestral scans measure ~0.074+
   // dark ratio; clean printed piano/synthetic ~0.06), so simple printed
   // scores stay one call per page.
@@ -278,7 +278,25 @@ async function svRenderPage(doc, pageNum) {
         var cctx = cc.getContext('2d');
         cctx.fillStyle = '#ffffff'; cctx.fillRect(0, 0, cc.width, cc.height);
         cctx.drawImage(canvas, 0, y0, canvas.width, y1 - y0, 0, 0, cc.width, cc.height);
-        chunks.push(cc.toDataURL('image/jpeg', 0.85).split(',')[1]);
+        // Count likely barlines: narrow columns dark over most of the
+        // section height. Used as an expected-measures hint + check.
+        var barlines = 0, inPeak = false, peakStart = 0;
+        for (var cx = 0; cx < canvas.width; cx += 2) {
+          var colDark = 0, colTotal = 0;
+          for (var cy = y0; cy < y1; cy += 3) {
+            var ii = (cy * canvas.width + cx) * 4;
+            var ll = 0.299 * img[ii] + 0.587 * img[ii + 1] + 0.114 * img[ii + 2];
+            if (ll < 160) colDark++;
+            colTotal++;
+          }
+          var isPeak = colTotal && colDark / colTotal > 0.5;
+          if (isPeak && !inPeak) { inPeak = true; peakStart = cx; }
+          if (!isPeak && inPeak) {
+            inPeak = false;
+            if (cx - peakStart < canvas.width * 0.012 && peakStart > canvas.width * 0.08) barlines++;
+          }
+        }
+        chunks.push({ b64: cc.toDataURL('image/jpeg', 0.85).split(',')[1], barlines: barlines });
       }
     }
   }
@@ -426,8 +444,9 @@ async function convertPages() {
 
       var units = [];
       musicPages.forEach(function (rp) {
-        (rp.chunks || [rp.b64]).forEach(function (chunkB64, ci) {
-          units.push({ pageNum: rp.pageNum, chunk: ci + 1, of: (rp.chunks || [rp.b64]).length, b64: chunkB64 });
+        (rp.chunks || [{ b64: rp.b64, barlines: 0 }]).forEach(function (chunk, ci) {
+          units.push({ pageNum: rp.pageNum, chunk: ci + 1,
+            of: (rp.chunks || [rp.b64]).length, b64: chunk.b64, barlines: chunk.barlines || 0 });
         });
       });
       var results = new Array(units.length);
@@ -442,11 +461,22 @@ async function convertPages() {
             results[idx] = await svTranscribeImage(
               un.b64, 'image/jpeg',
               'page ' + un.pageNum + ' of the PDF, section ' + un.chunk + ' of ' + un.of +
-              ' (one system of the score; transcribe only the measures visible in this section)'
+              ' (one system of the score; transcribe only the measures visible in this section' +
+              (un.barlines >= 3 ? '; image processing counted about ' + un.barlines +
+                ' barlines in this section, so expect roughly ' + un.barlines +
+                ' measures per voice - if you find fewer, recount the barlines' : '') + ')'
             );
             if (!results[idx]) warnings.push('Page ' + un.pageNum + ' section ' + un.chunk + ' had no notation.');
             else {
               var problems = svValidateSection(results[idx]);
+              if (un.barlines >= 3) {
+                var gotMeasures = Math.max.apply(null, results[idx].voices.map(function (v) {
+                  return (v.measures || []).length;
+                }));
+                if (gotMeasures < un.barlines - 1) {
+                  problems.push('only ' + gotMeasures + ' measures but about ' + un.barlines + ' barlines counted');
+                }
+              }
               if (problems.length && svRetriesUsed < 6) {
                 svRetriesUsed++;
                 lstep.textContent = 'Section looked incomplete (' + problems.join('; ') + '), re-reading…';
