@@ -787,11 +787,13 @@ var SV_SAMPLES=[
    {number:3,notes:[svN('G1','2n'),svN('D2','2n')]},
    {number:4,notes:[svN('G1','2n'),svN('A1','2n')]}]}]}}
 ];
-function svLoadSample(i){
+async function svLoadSample(i){
   var s=JSON.parse(JSON.stringify(SV_SAMPLES[i].score));
-  scoreData=s;
+  musicData=s;
   eb.style.display='none';ld.style.display='none';
-  buildPlayer(s);
+  await buildSynths(musicData);
+  buildEvents(musicData);
+  showPlayer(musicData);
   pl.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function svCheckAccess(){
